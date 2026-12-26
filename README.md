@@ -45,6 +45,14 @@ FFT32-Spectrum-Analyzer-RTL/
 │   └── tb_fft32_spectrum.v          # Self-checking Testbench (Watchdog 50 000 ns)
 ├── constraints/
 │   └── arty_a7_35t_fft32.xdc        # Ràng buộc 100 MHz và chân I/O (đã bỏ phần ILA)
+├── report/
+│   ├── main.pdf                     # Báo cáo hoàn chỉnh (40 trang, biên dịch XeLaTeX)
+│   ├── main.tex                     # Tệp nguồn chính của báo cáo LaTeX
+│   ├── .latexmkrc                   # Cấu hình biên dịch tự động
+│   ├── .vscode/settings.json        # Cấu hình VS Code LaTeX Workshop
+│   ├── chapters/                    # Trang bìa, nhận xét, lời cảm ơn, 3 chương & kết luận
+│   ├── images/                      # 13 hình ảnh sử dụng trong báo cáo
+│   └── ref/ref.bib                  # Tài liệu tham khảo (12 mục IEEEtran)
 ├── .gitignore
 └── README.md
 ```
@@ -75,14 +83,15 @@ Hoàn tất cả 3 kịch bản tại **`14 375 ns`**, **0 lỗi**:
 
 | Thông số | Kết quả |
 |---|---:|
-| Slice LUTs (tổng hợp) | **441 / 20 800** (`2,12%` — 393 Logic, 48 Distributed RAM) |
+| Slice LUTs (tổng hợp `synth_1`) | **441 / 20 800** (`2,12%` — 393 Logic, 48 Distributed RAM) |
 | Slice Registers (Flip-Flops) | **377 / 41 600** (`0,91%`, 0 Latch) |
 | Block RAM Tile (BRAM) | **0 / 50** (`0,00%`) |
 | DSP48E1 Slice | **4 / 90** (`4,44%`) |
 | Bonded IOB | 9 / 210 (`4,29%`) |
-| Worst Negative Slack (WNS) | **`+1,809 ns`** (`TNS = 0,000 ns`, `Fmax ≈ 122,09 MHz`) |
-| Worst Hold Slack (WHS) | `+0,016 ns` (`THS = 0,000 ns`) |
-| Total On-Chip Power | **`0,088 W`** (Dynamic `0,027 W`, Static `0,062 W`) |
+| BUFGCTRL | 1 / 32 (`3,13%`) |
+| Post-Synthesis Timing (`synth_1`) | `WNS = +3,407 ns`, `WHS = +0,139 ns`, `WPWS = +3,750 ns` (`Fmax,synth ≈ 151,68 MHz` ước lượng) |
+| Post-Route Timing (`impl_1`) | `WNS = +1,809 ns`, `WHS = +0,016 ns`, `WPWS = +3,750 ns` (`Fmax,route ≈ 122,09 MHz` ước lượng STA) |
+| Total On-Chip Power (ước lượng *vectorless*) | **`0,088 W`** (Dynamic `0,027 W`, Static `0,062 W`*; lõi FFT động `0,015 W`) |
 
 ---
 
@@ -100,3 +109,10 @@ fft32_golden_model_v2
 3. Thêm `sim/tb_fft32_spectrum.v` và 3 file `matlab/tc*_golden_ref_q15.hex` vào **Simulation Sources**.
 4. Thêm `constraints/arty_a7_35t_fft32.xdc` vào **Constraints** (nếu chạy Synthesis/Implementation).
 5. Chạy **Run Simulation → Run Behavioral Simulation** để quan sát log `[ALL 3 TEST CASES PASSED!]` trên Tcl Console.
+
+### Xem hoặc biên dịch báo cáo LaTeX
+- Xem trực tiếp bản PDF đã biên dịch: [report/main.pdf](report/main.pdf) (40 trang).
+- Biên dịch lại từ mã nguồn trong thư mục `report/` bằng **XeLaTeX**:
+  ```bash
+  xelatex main.tex && bibtex main && xelatex main.tex && xelatex main.tex
+  ```

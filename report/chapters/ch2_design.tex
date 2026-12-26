@@ -1,0 +1,502 @@
+% ==============================================================================
+% CHƯƠNG 2: THIẾT KẾ HỆ THỐNG
+% ==============================================================================
+\chapter{THIẾT KẾ HỆ THỐNG}
+
+\section{Đặc tả hệ thống, mô hình MATLAB và lưu đồ thuật toán}
+
+\subsection{Đặc tả thông số kỹ thuật và quy trình thiết kế}
+
+Bảng~\ref{tab:specs} tổng hợp đặc tả kỹ thuật của hệ thống phân tích phổ FFT 32 điểm mức RTL, trong khi Hình~\ref{fig:design_flow} trình bày quy trình thiết kế 5 bước khép kín từ mô hình hóa MATLAB đến tổng hợp và phân tích định thời trên Vivado 2022.2.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|L{4.7cm}|Y|}
+        \hline
+        \textbf{Thông số kỹ thuật} & \textbf{Giá trị và đặc tả} \\
+        \hline
+        Độ dài biến đổi ($N$) & 32 điểm (5 tầng, 16 cánh bướm/tầng = 80 cánh bướm) \\ \hline
+        Thuật toán thực thi & Cooley--Tukey Radix-2 DIT, kiến trúc lặp tại chỗ (\emph{in-place}) \\ \hline
+        Định dạng số học & Dấu phẩy tĩnh 16-bit bù 2 chuẩn Q1.15, tích 33-bit, làm tròn \& $\div 2$/tầng \\ \hline
+        Xung nhịp thiết kế & $100\text{ MHz}$ (chu kỳ $10\text{ ns}$), ràng buộc cho \texttt{xc7a35ticsg324-1L} \\ \hline
+        Tần số lấy mẫu quy ước & $f_s = 32\text{ kHz}$ (độ phân giải $\Delta f = 1\text{ kHz/bin}$) \\ \hline
+        Ước lượng biên độ phổ & Alpha-Max + Beta-Min: $\max + (\min \gg 2) + (\min \gg 3)$ \\ \hline
+        Miền tìm đỉnh (\texttt{peak\_bin}) & Dải tần dương $k \in [1, 15]$ (bỏ qua DC $k=0$ và Nyquist $k=16$) \\ \hline
+        Công cụ phát triển & MATLAB (Golden Model), Xilinx Vivado 2022.2 (\texttt{xsim}, Synthesis) \\ \hline
+        Tiêu chí nghiệm thu & $\text{SQNR} \ge 65{,}0\text{ dB}$, đủ 32/32 mẫu \& bin, đúng \texttt{peak\_bin}, WNS $\ge 0$ \\ \hline
+    \end{tabularx}
+    \caption{Đặc tả thông số kỹ thuật hệ thống FFT 32 điểm mức RTL.}
+    \label{tab:specs}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[
+        >=Stealth,
+        box/.style={draw=kmanavy, rounded corners=4pt, fill=blue!5, thick, minimum width=2.8cm, minimum height=1.3cm, align=center, font=\footnotesize},
+        arr/.style={->, thick, kmanavy}
+    ]
+        \node[box, fill=orange!10] (s1) at (0,0) {\textbf{1. MATLAB}\\Golden Model V2\\Xuất tệp \texttt{.hex}};
+        \node[box] (s2) at (3.5,0) {\textbf{2. Verilog RTL}\\8 module phân cấp\\Kiến trúc lặp In-place};
+        \node[box, fill=green!10] (s3) at (7.0,0) {\textbf{3. Testbench}\\Self-checking \texttt{xsim}\\Kiểm thử TC1--TC3};
+        \node[box, fill=purple!8] (s4) at (10.5,0) {\textbf{4. Synthesis}\\Vivado 2022.2\\Artix-7 \texttt{XC7A35T}};
+        \node[box, fill=cyan!10] (s5) at (14.0,0) {\textbf{5. Đánh giá}\\LUT, FF, DSP48E1\\WNS, $F_{\max}$, Power};
+
+        \draw[arr] (s1) -- (s2);
+        \draw[arr] (s2) -- (s3);
+        \draw[arr] (s3) -- (s4);
+        \draw[arr] (s4) -- (s5);
+        \draw[arr, dashed, gray!70!black] (s1.south) -- ++(0,-0.55) -| node[pos=0.25, below, font=\scriptsize\itshape] {Dữ liệu \texttt{tc*\_golden\_ref\_q15.hex} đối chiếu tự động} (s3.south);
+    \end{tikzpicture}%
+    }
+    \caption{Quy trình thiết kế và kiểm chứng 5 bước của đề tài FFT 32 điểm mức RTL.}
+    \label{fig:design_flow}
+\end{figure}
+
+\subsection{Mô hình tham chiếu MATLAB Golden Model và 3 kịch bản kiểm thử}
+
+Mô hình chuẩn được xây dựng trong tệp \texttt{fft32\_golden\_model\_v2.m} gồm hai nhánh tính song song: phép biến đổi FFT dấu phẩy động 64-bit (\texttt{fft(double(x\_q15)\allowbreak/32768, 32)/32}) làm mốc chuẩn và hàm bit-accurate \texttt{run\_fft32\_rtl\_v2} mô phỏng đúng từng phép nhân 33-bit, cộng làm tròn và chia 2 của phần cứng. Ba kịch bản kiểm thử chuẩn gồm:
+\begin{itemize}
+    \item \textbf{TC1 (Đa tần chuẩn, đồng bộ bin):} $x_1[n] = 0{,}25 + 0{,}5\cos(2\pi \cdot 3n/32) + 0{,}25\sin(2\pi \cdot 10n/32)$, kỳ vọng \texttt{peak\_bin} $= 3$.
+    \item \textbf{TC2 (Lệch bin + cửa sổ Hamming):} $x_2[n] = 0{,}8\cos(2\pi \cdot 3{,}5n/32)\cdot w_{\text{Hamming}}[n]$, khảo sát hiện tượng rò rỉ phổ giữa hai bin $k=3, 4$; kỳ vọng \texttt{peak\_bin} $= 4$.
+    \item \textbf{TC3 (Tín hiệu có nhiễu trắng AWGN):} $x_3[n] = 0{,}5\cos(2\pi \cdot 6n/32) + 0{,}11\,\eta[n]$ (hạt giống \texttt{rng(42)}, giới hạn trong $[-0{,}95, 0{,}95]$); kỳ vọng \texttt{peak\_bin} $= 6$.
+\end{itemize}
+Các tệp xuất gồm 3 tệp đầu vào \texttt{tc*\_input\_q15.hex} (16-bit hexa) và 3 tệp chuẩn \texttt{tc*\_golden\_ref\_q15.hex} đóng gói theo thứ tự nửa từ cao thực --- nửa từ thấp ảo: \texttt{\{Re[15:0], Im[15:0]\}}.
+
+\subsection{Lưu đồ thuật toán và máy trạng thái điều khiển FSM}
+
+Hoạt động lõi FFT được điều phối bởi máy trạng thái đồng bộ \textbf{11 trạng thái} (Hình~\ref{fig:fsm_state}), bảo đảm nạp đủ 32 mẫu theo địa chỉ đảo bit, lặp chính xác 80 cánh bướm (5 tầng $\times$ 16 cánh bướm $\times$ 5 chu kỳ/cánh bướm), quét xuất 32 bin phổ, xả sạch 2 tầng pipeline (\texttt{MAG\_FLUSH1/2}) rồi mới phát cờ \texttt{fft\_done}.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[
+        >=Stealth,
+        st/.style={draw=kmanavy, rounded corners=5pt, fill=blue!6, thick, minimum width=2.25cm, minimum height=0.95cm, align=center, font=\scriptsize\bfseries},
+        arr/.style={->, thick, kmanavy},
+        elbl/.style={font=\tiny, fill=white, inner sep=1.2pt}
+    ]
+        \node[st, fill=gray!15] (idle) at (0, 0) {IDLE\\(\texttt{fft\_done=0})};
+        \node[st, fill=orange!12] (load) at (3.35, 0) {LOAD\_BITREV\\(32 mẫu)};
+        \node[st, fill=green!10] (bfr) at (6.7, 0) {BF\_READ\\(\texttt{latch\_ab})};
+        \node[st, fill=green!10] (bfm) at (10.05, 0) {BF\_MULT\\(DSP MREG)};
+        \node[st, fill=green!10] (bfa) at (13.4, 0) {BF\_ADD\\(Round, $\div 2$)};
+        \node[st, fill=green!15] (bfwa) at (13.4, -2.25) {BF\_WRITE\_A\\(Ghi \texttt{addr\_p})};
+        \node[st, fill=green!15] (bfwb) at (10.05, -2.25) {BF\_WRITE\_B\\(Ghi \texttt{addr\_q})};
+        \node[st, fill=purple!10] (mago) at (6.7, -2.25) {MAG\_OUT\\(32 bin)};
+        \node[st, fill=purple!10] (fl1) at (3.35, -2.25) {MAG\_FLUSH1\\(Xả S1)};
+        \node[st, fill=purple!10] (fl2) at (0, -2.25) {MAG\_FLUSH2\\(Xả S2)};
+        \node[st, fill=red!12] (done) at (0, -4.15) {DONE\_STATE\\(\texttt{fft\_done=1})};
+
+        \draw[arr] (idle) -- node[above=2pt, elbl] {\texttt{start}} (load);
+        \draw[arr] (load) -- node[above=2pt, elbl] {\texttt{cnt=31}} (bfr);
+        \draw[arr] (bfr) -- (bfm);
+        \draw[arr] (bfm) -- (bfa);
+        \draw[arr] (bfa) -- (bfwa);
+        \draw[arr] (bfwa) -- (bfwb);
+        \draw[arr] (bfwb.north) -- ++(0,0.62) -| node[pos=0.25, elbl] {Còn BF / Stage} (bfr.south);
+        \draw[arr] (bfwb) -- node[above=2pt, elbl] {\texttt{s=4,bf=15}} (mago);
+        \draw[arr] (mago) -- node[above=2pt, elbl] {\texttt{cnt=31}} (fl1);
+        \draw[arr] (fl1) -- (fl2);
+        \draw[arr] (fl2) -- (done);
+        \draw[arr] (done.west) -- ++(-0.75,0) |- (idle.west);
+    \end{tikzpicture}%
+    }
+    \caption[Lưu đồ 11 trạng thái của khối điều khiển FSM.]{Lưu đồ chuyển 11 trạng thái của máy trạng thái \texttt{control\_fsm\_addr.v}.}
+    \label{fig:fsm_state}
+\end{figure}
+
+\section{Thiết kế hệ thống trên phần mềm Vivado}
+
+\subsection{Thiết kế tầng phát mẫu và giao thức bắt tay (\texttt{signal\_rom\_gen.v})}
+
+Module \texttt{signal\_rom\_gen.v} lưu trữ sẵn 3 bộ mẫu Q1.15 tiền xử lý từ MATLAB (ứng với \texttt{sw = 00, 01, 10}). Khi nhận xung \texttt{trig\_start} và không đang bận truyền (\texttt{!feeding}), khối chốt \texttt{sw} vào \texttt{sw\_latched}, phát xung \texttt{core\_start} rộng 1 chu kỳ và bật \texttt{in\_valid = 1}. Bộ đếm chỉ số mẫu \texttt{sample\_idx} chỉ tăng khi xảy ra bắt tay hợp lệ (\texttt{in\_valid \&\& load\_ready}), đảm bảo nạp chính xác 32/32 mẫu không thừa, không thiếu.
+
+\subsection{Thiết kế tầng điều khiển và bộ nhớ tại chỗ}
+
+Tầng này gồm ba module phối hợp chặt chẽ:
+\begin{itemize}
+    \item \textbf{\texttt{control\_fsm\_addr.v}:} Thực thi FSM 11 trạng thái ở Hình~\ref{fig:fsm_state}, xuất các tín hiệu \texttt{load\_ready}, \texttt{ram\_we\_load/a/b}, \texttt{latch\_ab}, \texttt{mag\_en} và tạo cặp địa chỉ RAM/ROM hoàn toàn bằng logic ghép bit tổ hợp (Bảng~\ref{tab:addr_gen}).
+    \item \textbf{\texttt{data\_ram\_32x32.v}:} Gắn thuộc tính \texttt{(* ram\_style = "distributed" *)} để Vivado ánh xạ thành Distributed LUTRAM (\texttt{RAM32M}) $32\times 32$-bit có 1 cổng ghi đồng bộ và 2 cổng đọc bất đồng bộ \cite{xilinx_ug474}, không sử dụng Block RAM.
+    \item \textbf{\texttt{twiddle\_rom\_16.v}:} Bảng tra ROM tổ hợp lưu 16 hệ số quay $W_{32}^{0..15}$ chuẩn bù 2 Q1.15 theo Bảng~\ref{tab:twiddle_q15}.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{|C{1.2cm}|C{3.4cm}|C{3.4cm}|C{2.8cm}|C{2.1cm}|}
+        \hline
+        \textbf{Tầng} & \textbf{\texttt{addr\_p[4:0]}} & \textbf{\texttt{addr\_q[4:0]}} & \textbf{\texttt{tw\_addr[3:0]}} & \textbf{Khoảng cách} \\
+        \hline
+        0 & \texttt{\{bf, 1'b0\}}              & \texttt{\{bf, 1'b1\}}              & \texttt{4'd0}               & 1 \\ \hline
+        1 & \texttt{\{bf[3:1], 1'b0, bf[0]\}}  & \texttt{\{bf[3:1], 1'b1, bf[0]\}}  & \texttt{\{bf[0], 3'b000\}}  & 2 \\ \hline
+        2 & \texttt{\{bf[3:2], 1'b0, bf[1:0]\}}& \texttt{\{bf[3:2], 1'b1, bf[1:0]\}}& \texttt{\{bf[1:0], 2'b00\}} & 4 \\ \hline
+        3 & \texttt{\{bf[3], 1'b0, bf[2:0]\}}  & \texttt{\{bf[3], 1'b1, bf[2:0]\}}  & \texttt{\{bf[2:0], 1'b0\}}  & 8 \\ \hline
+        4 & \texttt{\{1'b0, bf[3:0]\}}         & \texttt{\{1'b1, bf[3:0]\}}         & \texttt{bf[3:0]}            & 16 \\ \hline
+    \end{tabular}
+    \caption{Quy luật sinh địa chỉ tại chỗ cho 5 tầng Radix-2 DIT (\texttt{bf = bf\_idx[3:0]}).}
+    \label{tab:addr_gen}
+\end{table}
+
+\subsection{Thiết kế tầng tính toán lõi và phân tích phổ}
+
+\subsubsection{Đơn vị cánh bướm pipeline 2 tầng (\texttt{butterfly\_pe.v})}
+
+Khối \texttt{butterfly\_pe.v} được tổ chức thành pipeline 2 tầng khít với chuỗi trạng thái \texttt{BF\_READ} $\to$ \texttt{BF\_MULT} $\to$ \texttt{BF\_ADD} của FSM (Hình~\ref{fig:pe_pipeline}), cho phép Vivado hấp thụ 4 phép nhân $16\times 16$ vào thanh ghi \texttt{MREG}/\texttt{PREG} bên trong 4 khối \textbf{DSP48E1} \cite{xilinx_ug479}. Đoạn mã~\ref{lst:butterfly} trích nguyên văn phần nhân phức 33-bit làm tròn và chia 2 của module.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[
+        >=Stealth,
+        reg/.style={draw=kmanavy, fill=blue!12, thick, minimum width=1.15cm, minimum height=2.25cm, align=center, font=\scriptsize},
+        op/.style={draw=kmagreen!80!black, fill=green!8, rounded corners=3pt, thick, minimum width=2.4cm, minimum height=0.88cm, align=center, font=\scriptsize},
+        arr/.style={->, thick, kmanavy}
+    ]
+        \node[reg] (r0) at (0, 0) {Tầng 0\\Chốt\\$A, B, W$};
+        \node[op] (m1) at (3.0, 0.72) {$B_r W_r, B_i W_i$\\$B_r W_i, B_i W_r$};
+        \node[op, fill=yellow!10] (p1) at (3.0, -0.72) {Giữ $A_r, A_i$\\(Delay 1 clk)};
+        \node[reg] (r1) at (6.0, 0) {Tầng 1\\MREG/\\PREG};
+        \node[op] (add2) at (9.1, 0) {Mở rộng 33-bit\\$+16384, \ggg 15$\\$A \pm P + 1$};
+        \node[reg] (r2) at (12.2, 0) {Tầng 2\\Lấy bit\\\texttt{[16:1]}};
+
+        \draw[arr] (-1.6, 0.72) node[left, font=\scriptsize] {$A, B$} -- (r0.west |- 0,0.72);
+        \draw[arr] (-1.6, -0.72) node[left, font=\scriptsize] {$W$} -- (r0.west |- 0,-0.72);
+        \draw[arr] (r0.east |- 0,0.72) -- (m1.west);
+        \draw[arr] (r0.east |- 0,-0.72) -- (p1.west);
+        \draw[arr] (m1.east) -- (r1.west |- 0,0.72);
+        \draw[arr] (p1.east) -- (r1.west |- 0,-0.72);
+        \draw[arr] (r1.east) -- (add2.west);
+        \draw[arr] (add2.east) -- (r2.west);
+        \draw[arr] (r2.east |- 0,0.62) -- ++(1.25,0) node[right, font=\scriptsize] {$A_{\text{next}}$};
+        \draw[arr] (r2.east |- 0,-0.62) -- ++(1.25,0) node[right, font=\scriptsize] {$B_{\text{next}}$};
+
+        \node[font=\scriptsize\itshape, above=0.1cm of r0] {BF\_READ};
+        \node[font=\scriptsize\itshape, above=0.1cm of r1] {BF\_MULT};
+        \node[font=\scriptsize\itshape, above=0.1cm of r2] {BF\_ADD};
+    \end{tikzpicture}%
+    }
+    \caption{Cấu trúc đường dữ liệu pipeline 2 tầng của khối \texttt{butterfly\_pe.v} (4 DSP48E1).}
+    \label{fig:pe_pipeline}
+\end{figure}
+
+\begin{lstlisting}[language=Verilog, caption={Đường nhân phức 33-bit có làm tròn và chia 2 trong \texttt{butterfly\_pe.v}.}, label={lst:butterfly}]
+// Tang 1 (BF_MULT): 4 bo nhan 16x16 co thanh ghi ra (DSP48E1)
+always @(posedge clk) begin
+    mult_BR_WR  <= reg_B_re * reg_W_re;
+    mult_BI_WI  <= reg_B_im * reg_W_im;
+    mult_BR_WI  <= reg_B_re * reg_W_im;
+    mult_BI_WR  <= reg_B_im * reg_W_re;
+    reg_A_d1_re <= reg_A_re;
+    reg_A_d1_im <= reg_A_im;
+end
+// Tang 2 (BF_ADD): Mo rong 33-bit, lam tron (+16384), dich phai 15 & chia 2
+wire signed [32:0] prod_re_full = $signed({mult_BR_WR[31], mult_BR_WR})
+                                - $signed({mult_BI_WI[31], mult_BI_WI}) + 33'sd16384;
+wire signed [32:0] prod_im_full = $signed({mult_BR_WI[31], mult_BR_WI})
+                                + $signed({mult_BI_WR[31], mult_BI_WR}) + 33'sd16384;
+wire signed [17:0] P_re = prod_re_full >>> 15;
+wire signed [17:0] P_im = prod_im_full >>> 15;
+wire signed [17:0] sum_re  = $signed({{2{reg_A_d1_re[15]}}, reg_A_d1_re}) + P_re + 18'sd1;
+wire signed [17:0] diff_re = $signed({{2{reg_A_d1_re[15]}}, reg_A_d1_re}) - P_re + 18'sd1;
+always @(posedge clk) begin
+    A_next_re <= sum_re[16:1];
+    B_next_re <= diff_re[16:1];
+    // (Tuong tu cho A_next_im, B_next_im)
+end
+\end{lstlisting}
+
+\subsubsection{Khối tính biên độ và tìm đỉnh (\texttt{mag\_peak\_detect.v})}
+
+Khối \texttt{mag\_peak\_detect.v} tách 4 tầng pipeline thực hiện Thuật toán~\ref{alg:peak}: chốt mẫu từ LUTRAM, tính trị tuyệt đối và tách max/min, xấp xỉ $\alpha$Max+$\beta$Min và cập nhật \texttt{peak\_bin} trong dải dương $k \in [1, 15]$.
+
+\begin{algorithm}[H]
+    \caption{Xấp xỉ biên độ Alpha-Max + Beta-Min và tìm đỉnh phổ \texttt{peak\_bin}}
+    \label{alg:peak}
+    \begin{algorithmic}[1]
+        \Require Dãy phổ phức $X[0..31]$ xuất tuần tự kèm chỉ số $k$
+        \Ensure Biên độ phổ $\text{mag}[0..31]$ và chỉ số đỉnh \texttt{peak\_bin} $\in [1, 15]$
+        \State $\text{max\_mag} \gets 0$,\quad $\text{peak\_bin} \gets 0$ \Comment{Khi nhận xung \texttt{start\_clear}}
+        \For{$k \gets 0$ \textbf{đến} $31$}
+            \State $r \gets |X_{\text{re}}[k]|$,\quad $i \gets |X_{\text{im}}[k]|$
+            \State $M \gets \max(r, i)$,\quad $m \gets \min(r, i)$
+            \State $\text{mag}[k] \gets M + (m \gg 2) + (m \gg 3)$ \Comment{Xấp xỉ $\alpha=1, \beta=3/8$}
+            \If{$(1 \le k \le 15)$ \textbf{và} $(\text{mag}[k] > \text{max\_mag})$}
+                \State $\text{max\_mag} \gets \text{mag}[k]$
+                \State $\text{peak\_bin} \gets k$
+            \EndIf
+        \EndFor
+        \State \Return $\text{mag}[0..31],\, \text{peak\_bin}$
+    \end{algorithmic}
+\end{algorithm}
+
+Để chứng minh 2 trạng thái xả \texttt{MAG\_FLUSH1/2} (kết hợp cùng \texttt{DONE\_STATE}) đủ để đẩy trọn vẹn bin phổ cuối cùng ($k = 31$) ra khỏi đường ống 4 tầng của \texttt{mag\_peak\_detect.v}, Bảng~\ref{tab:mag_flush_trace} truy vết chi tiết từng chu kỳ từ nhịp cuối của \texttt{MAG\_OUT} (thời điểm $t$) đến khi cờ \texttt{fft\_done} lên mức 1.
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{|C{1.0cm}|C{2.15cm}|C{1.55cm}|C{2.1cm}|C{2.1cm}|C{2.1cm}|Y|}
+        \hline
+        \textbf{Nhịp} & \textbf{Trạng thái FSM} & \textbf{\texttt{mag\_en / cnt}} & \textbf{Tầng 1 (\texttt{s1\_*})} & \textbf{Tầng 2 (\texttt{s2\_*})} & \textbf{Tầng 3 (\texttt{out\_valid})} & \textbf{Tầng 4 (\texttt{peak\_bin}) / \texttt{fft\_done}} \\
+        \hline
+        $t$   & \texttt{MAG\_OUT}    & \texttt{1 / 31} & bin 30 & bin 29 & bin 28 & \texttt{fft\_done=0} \\ \hline
+        $t+1$ & \texttt{MAG\_FLUSH1} & \texttt{0 / 31} & \textbf{bin 31} (\texttt{s1\_v=1}) & bin 30 & bin 29 & \texttt{fft\_done=0} \\ \hline
+        $t+2$ & \texttt{MAG\_FLUSH2} & \texttt{0 / 31} & rỗi (\texttt{s1\_v=0}) & \textbf{bin 31} (\texttt{s2\_v=1}) & bin 30 & \texttt{fft\_done=0} \\ \hline
+        $t+3$ & \texttt{DONE\_STATE} & \texttt{0 / 31} & rỗi & rỗi (\texttt{s2\_v=0}) & \textbf{bin 31} (\texttt{out\_v=1}) & \texttt{fft\_done=0} \\ \hline
+        $t+4$ & \texttt{IDLE}        & \texttt{0 / --} & rỗi & rỗi & \texttt{out\_v=0} & Xong bin 31, \textbf{\texttt{fft\_done=1}} (1 ck) \\ \hline
+    \end{tabularx}
+    \caption{Truy vết từng chu kỳ xả đường ống 4 tầng của \texttt{mag\_peak\_detect.v} cho bin cuối $k = 31$.}
+    \label{tab:mag_flush_trace}
+\end{table}
+
+Bảng~\ref{tab:mag_flush_trace} xác nhận ở cạnh lên nhịp $t+3$, bin $k = 31$ xuất hiện hợp lệ tại \texttt{out\_valid/bin\_idx/mag\_out}; đến cạnh lên nhịp $t+4$, tầng 4 hoàn tất kiểm tra bin 31 đồng thời \texttt{fft\_done} được kéo lên mức 1 trong đúng 1 chu kỳ (ngay sau khi cả 32 bin $k = 0 \dots 31$ đã xuất đủ). Riêng việc tìm đỉnh \texttt{peak\_bin} chỉ quét dải dương $k \in [1, 15]$, nên bin $k = 15$ đã cập nhật \texttt{peak\_bin} từ $16$ chu kỳ trước (ngay trong pha \texttt{MAG\_OUT}), đảm bảo giá trị đỉnh luôn ổn định trước khi \texttt{fft\_done} bật lên 1.
+
+\subsubsection{Ngân sách độ trễ tính toán (Latency Budget)}
+
+Tổng thời gian thực thi của lõi FFT là cố định \textbf{468 chu kỳ} ($4{,}68\text{ }\mu\text{s}$ tại xung nhịp $100\text{ MHz}$) như phân tích trong Bảng~\ref{tab:latency}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{|L{5.3cm}|C{3.4cm}|R{1.9cm}|R{2.6cm}|}
+        \hline
+        \textbf{Giai đoạn trong FSM} & \textbf{Công thức} & \textbf{Chu kỳ} & \textbf{Thời gian (@100 MHz)} \\
+        \hline
+        Khởi động (\texttt{IDLE $\to$ LOAD}) & 1 chu kỳ & 1 & $0{,}01\text{ }\mu\text{s}$ \\ \hline
+        Nạp đảo bit (\texttt{LOAD\_BITREV}) & $32$ mẫu $\times 1$ ck & 32 & $0{,}32\text{ }\mu\text{s}$ \\ \hline
+        Tính toán 80 cánh bướm (\texttt{BF\_*}) & $5 \times 16 \times 5$ ck & 400 & $4{,}00\text{ }\mu\text{s}$ \\ \hline
+        Quét xuất phổ (\texttt{MAG\_OUT}) & $32$ bin $\times 1$ ck & 32 & $0{,}32\text{ }\mu\text{s}$ \\ \hline
+        Xả pipeline (\texttt{MAG\_FLUSH1/2}) & 2 chu kỳ & 2 & $0{,}02\text{ }\mu\text{s}$ \\ \hline
+        Hoàn tất (\texttt{DONE\_STATE}) & 1 chu kỳ & 1 & $0{,}01\text{ }\mu\text{s}$ \\ \hline
+        \textbf{Tổng cộng} & \textbf{Độ trễ cố định} & \textbf{468} & \textbf{4,68 $\mu$s} \\ \hline
+    \end{tabular}
+    \caption{Phân tích ngân sách chu kỳ thực thi của lõi \texttt{fft32\_spectrum\_core}.}
+    \label{tab:latency}
+\end{table}
+
+\subsection[Thiết kế tầng liên kết (Top-Level Integration)]{Thiết kế tầng liên kết (\texttt{fft32\_spectrum\_core.v} và \texttt{fft32\_fpga\_top.v})}
+
+Tầng liên kết đóng gói toàn bộ 8 module theo phân cấp (Hình~\ref{fig:rtl_arch} và Bảng~\ref{tab:modules}). Trong đó \texttt{fft32\_spectrum\_core.v} chia sẻ cổng đọc A của LUTRAM (\texttt{raddr\_a = mag\_en ? mag\_cnt : addr\_p}) và gộp 3 nguồn ghi thành 1 cổng ghi duy nhất; còn \texttt{fft32\_fpga\_top.v} xử lý đảo cực tính reset từ nút nhấn tích cực mức cao \texttt{rst\_btn} (\texttt{BTN0}, chân \texttt{D9}) sang tín hiệu tích cực mức thấp của lõi (\texttt{wire rst\_n = \textasciitilde{}rst\_btn;}), đồng bộ nút nhấn \texttt{start\_btn} (\texttt{BTN1}, chân \texttt{C9}) qua chuỗi 3 tầng Flip-Flop (\texttt{start\_sync[2:0]}) để chống bất ổn định (\emph{metastability}), tạo xung kích định kỳ $0{,}5\text{ s}$ và xuất 4 bit thấp của \texttt{peak\_bin} ra \texttt{led[3:0]}.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[
+        >=Stealth,
+        blk/.style={draw=kmanavy, rounded corners=4pt, fill=blue!5, thick, minimum width=2.85cm, minimum height=1.55cm, align=center, font=\footnotesize},
+        arr/.style={->, thick, kmanavy},
+        ctrl/.style={->, dashed, thick, kmared},
+        lbl/.style={font=\scriptsize, fill=diagbg, inner sep=1.4pt},
+        wlbl/.style={font=\scriptsize, fill=white, inner sep=1.4pt}
+    ]
+        \node[blk, fill=orange!10, minimum height=2.9cm, minimum width=2.75cm] (gen) at (-5.6, 1.7) {\textbf{1. signal\_rom\_gen}\\ROM 3 kịch bản\\Q1.15 \& chốt \texttt{sw}\\Handshake nạp mẫu};
+
+        \node[blk, fill=orange!6] (fsm) at (0, 0) {\textbf{2. control\_fsm\_addr}\\FSM 11 trạng thái\\Đảo bit \& địa chỉ};
+        \node[blk] (ram) at (0, 3.5) {\textbf{3. data\_ram\_32x32}\\Distributed LUTRAM\\32$\times$32-bit (1W/2R)};
+        \node[blk, fill=yellow!12] (rom) at (5.0, 0) {\textbf{4. twiddle\_rom\_16}\\16 hệ số $W_{32}^{0..15}$\\chuẩn Q1.15};
+        \node[blk, fill=green!10] (pe) at (5.0, 3.5) {\textbf{5. butterfly\_pe}\\Pipeline 2 tầng\\4 DSP48E1};
+        \node[blk, fill=purple!8] (mag) at (10.2, 3.5) {\textbf{6. mag\_peak\_detect}\\Pipeline 4 tầng\\$\alpha$Max+$\beta$Min \& Peak};
+
+        \begin{scope}[on background layer]
+            \node[draw=kmanavy, dashed, line width=1pt, rounded corners=6pt, fill=diagbg, fit=(fsm)(ram)(rom)(pe)(mag), inner xsep=0.55cm, inner ysep=1.25cm, label={[font=\small\bfseries\color{kmanavy}]above:\textbf{7. \texttt{fft32\_spectrum\_core.v}}}] (corebox) {};
+        \end{scope}
+
+        \draw[arr] (ram.east) -- node[above=2pt, lbl] {$A, B$ [31:0]} (pe.west);
+        \draw[arr] (pe.south west) -- ++(-0.35,-0.55) -| node[pos=0.25, below=2pt, lbl] {$A', B'$ (ghi tại chỗ)} ($(ram.south east)+(-0.4,0)$);
+        \draw[arr] (rom.north) -- node[right=3pt, lbl] {$W_{re}, W_{im}$} (pe.south);
+        \draw[ctrl] (fsm.north) -- node[left=3pt, lbl, align=right] {\texttt{we, addr\_p/q}\\\texttt{bitrev}} (ram.south);
+        \draw[ctrl] (fsm.east) -- node[above=2pt, lbl] {\texttt{tw\_addr[3:0]}} (rom.west);
+        \draw[ctrl] (fsm.south) -- ++(0,-0.65) -| node[pos=0.35, below=2pt, lbl] {\texttt{mag\_en, mag\_cnt[4:0]}} (mag.south);
+        \draw[arr, blue!75!black] (ram.north) -- ++(0,0.85) -| node[pos=0.25, above=2pt, lbl] {Chia sẻ cổng đọc A: \texttt{raddr\_a = mag\_en ? mag\_cnt : addr\_p}} (mag.north);
+
+        \draw[arr] (gen.east |- ram.west) -- node[above=2pt, wlbl] {\texttt{x\_re, x\_im}} (ram.west);
+        \draw[arr] ($(gen.east)+(0,-0.5)$) -- node[above=2pt, wlbl] {\texttt{in\_valid}} ($(fsm.west)+(0,0.45)$);
+        \draw[arr] ($(gen.east)+(0,-1.05)$) -- node[below=2pt, wlbl] {\texttt{core\_start}} ($(fsm.west)+(0,-0.05)$);
+        \draw[ctrl] ($(fsm.west)+(0,-0.55)$) -- ++(-1.55,0) |- node[pos=0.72, below=2pt, wlbl] {\texttt{load\_ready}} ($(gen.south east)+(-0.4,0)$);
+
+        \draw[arr] (-8.4, 2.3) node[left, font=\scriptsize] {\texttt{sw[1:0]}} -- (gen.west |- 0,2.3);
+        \draw[arr] (-8.4, 1.7) node[left, font=\scriptsize] {\texttt{trig\_start}} -- (gen.west |- 0,1.7);
+        \draw[arr] (-8.4, 1.1) node[left, font=\scriptsize] {\texttt{clk, rst\_n}} -- (gen.west |- 0,1.1);
+
+        \node[draw=kmagreen!80!black, rounded corners=4pt, fill=green!12, thick, minimum width=1.8cm, minimum height=1.3cm, align=center, font=\footnotesize] (led) at (14.4, 3.5) {\textbf{LED}\\ \texttt{led[3:0]}\\Peak Bin};
+        \draw[arr] (mag.east) -- node[above=2pt, wlbl] {\texttt{peak\_bin}} (led.west);
+        \draw[arr] ($(mag.south east)+(0,0.22)$) -- ++(0.95,0) |- (13.3, 1.55) -- (16.1, 1.55) node[right, font=\scriptsize, align=left] {\texttt{out\_valid, bin\_idx}\\\texttt{X\_re, X\_im, mag\_out}};
+        \draw[ctrl] ($(fsm.south east)+(0,0.18)$) -- ++(0,-1.05) -- (16.1, -0.87) node[right, font=\scriptsize] {\texttt{fft\_done}};
+
+        \begin{scope}[on background layer]
+            \node[draw=blue!60!black, line width=1.1pt, rounded corners=8pt, fit=(gen)(corebox)(led), inner xsep=0.55cm, inner ysep=0.75cm, label={[font=\small\bfseries\color{blue!60!black}]above:\textbf{8. \texttt{fft32\_fpga\_top.v}} --- Tích hợp mức cao nhất (Top-Level)}] {};
+        \end{scope}
+    \end{tikzpicture}%
+    }
+    \caption{Sơ đồ khối phân cấp 8 module Verilog RTL và giao thức bắt tay Handshake.}
+    \label{fig:rtl_arch}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{|C{0.7cm}|L{3.65cm}|L{3.85cm}|Y|}
+        \hline
+        \textbf{STT} & \textbf{Module (\texttt{.v})} & \textbf{Tín hiệu vào / ra chính} & \textbf{Chức năng chính} \\
+        \hline
+        1 & \texttt{signal\_rom\_gen} & In: \texttt{clk, rst\_n, trig\_start, sw, load\_ready}\newline Out: \texttt{core\_start, in\_valid, x\_re/im} & Lưu 3 bộ mẫu Q1.15 từ MATLAB; chốt \texttt{sw} và phát đủ 32 mẫu theo bắt tay Handshake. \\ \hline
+        2 & \texttt{control\_fsm\_addr} & In: \texttt{clk, rst\_n, start, in\_valid}\newline Out: \texttt{load\_ready, addr\_p/q, tw\_addr, mag\_en, fft\_done} & FSM 11 trạng thái điều khiển nạp đảo bit, 80 phép cánh bướm, quét phổ, xả pipeline. \\ \hline
+        3 & \texttt{data\_ram\_32x32} & In: \texttt{clk, ram\_we, waddr, wdata\_re/im, raddr\_a/b}\newline Out: \texttt{rdata\_a/b\_re/im} & Distributed LUTRAM $32\times 32$-bit (1 ghi đồng bộ, 2 đọc bất đồng bộ) cho phép tính tại chỗ. \\ \hline
+        4 & \texttt{twiddle\_rom\_16} & In: \texttt{tw\_addr[3:0]}\newline Out: \texttt{W\_re, W\_im} & ROM tổ hợp chứa 16 hệ số quay $W_{32}^{0..15}$ chuẩn bù 2 Q1.15. \\ \hline
+        5 & \texttt{butterfly\_pe} & In: \texttt{clk, latch\_ab, A, B, W}\newline Out: \texttt{A\_next, B\_next} & Pipeline 2 tầng (4 DSP48E1): nhân phức 33-bit làm tròn \texttt{+16384}, cộng/trừ $\div 2$. \\ \hline
+        6 & \texttt{mag\_peak\_detect} & In: \texttt{clk, start\_clear, mag\_en, mag\_cnt, cur\_re/im}\newline Out: \texttt{out\_valid, bin\_idx, X\_re/im, mag\_out, peak\_bin} & Pipeline 4 tầng tính $\alpha$Max+$\beta$Min và tìm chỉ số đỉnh trên $k \in [1, 15]$. \\ \hline
+        7 & \texttt{fft32\_spectrum\_core} & In: \texttt{clk, rst\_n, start, in\_valid, x\_re/im}\newline Out: \texttt{load\_ready, out\_valid, X\_re/im, mag\_out, peak\_bin, fft\_done} & Đóng gói 5 module lõi (2--6), chia sẻ cổng đọc A và hợp nhất 1 cổng ghi RAM. \\ \hline
+        8 & \texttt{fft32\_fpga\_top} & In: \texttt{clk\_100mhz, rst\_btn, start\_btn, sw[1:0]}\newline Out: \texttt{led[3:0]} & Đồng bộ nút nhấn, bộ đếm kích định kỳ $0{,}5\text{ s}$, nối bộ phát mẫu với lõi FFT và LED. \\ \hline
+    \end{tabularx}
+    \caption{Bảng phân chia 8 module Verilog RTL và đặc tả giao diện tín hiệu.}
+    \label{tab:modules}
+\end{table}
+
+\section{Mô phỏng chương trình}
+
+\subsection{Xây dựng Self-checking Testbench (\texttt{tb\_fft32\_spectrum.v})}
+
+Testbench tự động kết nối \texttt{signal\_rom\_gen} với DUT \texttt{fft32\_spectrum\_core}, tạo xung nhịp $100\text{ MHz}$ (chu kỳ $10\text{ ns}$), tích hợp bộ định thời bảo vệ Watchdog Timeout tại $50\,000\text{ ns}$ và nạp 3 tệp dữ liệu chuẩn từ MATLAB qua \texttt{\$readmemh}. Đoạn mã~\ref{lst:tb} trích thủ tục kiểm tra tự động PASS/FAIL.
+
+\begin{lstlisting}[language=Verilog, caption={Thủ tục kiểm tra tự động \texttt{run\_test\_case} trong \texttt{tb\_fft32\_spectrum.v}.}, label={lst:tb}]
+task run_test_case(input [1:0] tc_sw, input [4:0] exp_peak,
+                   input [8*40:1] tc_name);
+begin
+    sw = tc_sw;
+    @(posedge clk); trig_start <= 1'b1;
+    @(posedge clk); trig_start <= 1'b0;
+    wait (fft_done == 1'b1);
+    @(posedge clk);
+
+    sqnr_db = (sum_err_pow == 0.0) ? 99.99 :
+              10.0 * $log10(sum_sig_pow / sum_err_pow);
+
+    if (load_sample_cnt == 32 && out_sample_cnt == 32 &&
+        peak_bin == exp_peak && sqnr_db >= 65.0)
+        $display("==> KET LUAN KICH BAN %0d: [PASS]", tc_sw + 1);
+    else begin
+        $display("==> KET LUAN KICH BAN %0d: [FAIL]", tc_sw + 1);
+        total_fail = total_fail + 1;
+    end
+end
+endtask
+\end{lstlisting}
+
+\subsection{Mô phỏng pha bắt tay Handshake nạp 32 mẫu}
+
+Khi xung \texttt{core\_start} kích hoạt FSM sang \texttt{LOAD\_BITREV}, tín hiệu \texttt{load\_ready} được kéo lên mức 1 đồng thời với \texttt{in\_valid} từ \texttt{signal\_rom\_gen}. Trong đúng 32 chu kỳ liên tiếp, cả 32 mẫu thực $x[0..31]$ được ghi vào các địa chỉ đảo bit của LUTRAM mà không mất mát mẫu nào.
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{5.0cm}{sim_wave_handshake.png}{Ảnh chụp giản đồ xung Waveform trên Vivado XSIM thể hiện bắt tay \texttt{core\_start}, \texttt{in\_valid}, \texttt{load\_ready} nạp đủ 32 mẫu vào RAM}
+    \caption{Giản đồ xung pha nạp mẫu theo giao thức bắt tay Handshake.}
+    \label{fig:sim_handshake}
+\end{figure}
+
+\subsection{Mô phỏng toàn hệ thống trên 3 kịch bản TC1, TC2, TC3}
+
+Mô phỏng Behavioral Simulation trên Vivado Simulator (\texttt{xsim}) \cite{xilinx_ug900} hoàn tất cả ba kịch bản tại thời điểm \textbf{14\,375 ns}. Bảng~\ref{tab:sim_summary} và Bảng~\ref{tab:sim_bins} trích nguyên văn các số liệu chính từ tệp \texttt{simulate.log}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{|L{3.0cm}|C{1.35cm}|C{1.35cm}|C{1.8cm}|C{1.55cm}|C{1.8cm}|C{1.2cm}|}
+        \hline
+        \textbf{Kịch bản} & \textbf{Mẫu nạp} & \textbf{Bin xuất} & \textbf{$\max|E[k]|$} & \textbf{SQNR (dB)} & \textbf{Peak Bin} & \textbf{Kết luận} \\
+        \hline
+        TC1 (DC + 3k + 10k)  & 32/32 & 32/32 & 0,000043 & \textbf{69,91} & 3 (KV: 3) & \textbf{PASS} \\ \hline
+        TC2 (3,5k + Hamming) & 32/32 & 32/32 & 0,000068 & \textbf{65,90} & 4 (KV: 4) & \textbf{PASS} \\ \hline
+        TC3 (6k + AWGN)      & 32/32 & 32/32 & 0,000043 & \textbf{66,49} & 6 (KV: 6) & \textbf{PASS} \\ \hline
+    \end{tabular}
+    \caption{Tổng kết kiểm chứng Self-checking Testbench trên Vivado XSIM (\texttt{simulate.log}).}
+    \label{tab:sim_summary}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{|C{1.1cm}|C{0.8cm}|C{3.65cm}|C{3.65cm}|C{1.55cm}|C{1.65cm}|}
+        \hline
+        \textbf{Kịch bản} & \textbf{Bin $k$} & \textbf{RTL $(X_{\text{re}}, X_{\text{im}})$} & \textbf{Ref $(X_{\text{re}}, X_{\text{im}})$} & \textbf{$|E[k]|$} & \textbf{$|X[k]|$ ước lượng} \\
+        \hline
+        TC1 & 0  & $(0{,}250031,\, 0{,}000000)$ & $(0{,}250000,\, 0{,}000000)$ & 0,000031 & 0,250031 \\ \hline
+        TC1 & 3  & $(0{,}250031,\, 0{,}000000)$ & $(0{,}250000,\, 0{,}000000)$ & 0,000031 & 0,250031 \\ \hline
+        TC1 & 10 & $(0{,}000000,\, -0{,}125000)$ & $(0{,}000000,\, -0{,}125000)$ & 0,000000 & 0,125000 \\ \hline
+        TC1 & 22 & $(0{,}000000,\, 0{,}125031)$ & $(0{,}000000,\, 0{,}125000)$ & 0,000031 & 0,125031 \\ \hline
+        TC1 & 29 & $(0{,}250000,\, 0{,}000000)$ & $(0{,}250000,\, 0{,}000000)$ & 0,000000 & 0,250000 \\ \hline
+        TC2 & 2  & $(-0{,}003235,\, -0{,}028992)$ & $(-0{,}003265,\, -0{,}029022)$ & 0,000043 & 0,030182 \\ \hline
+        TC2 & 3  & $(0{,}009430,\, 0{,}171844)$ & $(0{,}009399,\, 0{,}171844)$ & 0,000031 & 0,175354 \\ \hline
+        TC2 & 4  & $(0{,}009430,\, -0{,}174042)$ & $(0{,}009430,\, -0{,}174042)$ & 0,000000 & 0,177551 \\ \hline
+        TC2 & 5  & $(-0{,}003113,\, 0{,}026764)$ & $(-0{,}003143,\, 0{,}026764)$ & 0,000031 & 0,027893 \\ \hline
+        TC3 & 6  & $(0{,}240112,\, -0{,}020203)$ & $(0{,}240082,\, -0{,}020203)$ & 0,000031 & 0,247650 \\ \hline
+        TC3 & 26 & $(0{,}240112,\, 0{,}020233)$ & $(0{,}240082,\, 0{,}020203)$ & 0,000043 & 0,247650 \\ \hline
+    \end{tabular}
+    \caption{Các bin phổ tiêu biểu trích từ \texttt{simulate.log} minh chứng đối xứng Hermitian.}
+    \label{tab:sim_bins}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{5.0cm}{sim_console_log.png}{Ảnh chụp cửa sổ Tcl Console trên Vivado 2022.2 hiển thị kết quả \texttt{ALL 3 TEST CASES PASSED!}, SQNR và \texttt{peak\_bin}}
+    \caption{Kết quả xuất trên cửa sổ Tcl Console của Self-checking Testbench.}
+    \label{fig:sim_console}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{5.0cm}{sim_wave_tc1_tc2_tc3.png}{Ảnh chụp giản đồ xung Waveform toàn trình 3 kịch bản TC1, TC2, TC3 thể hiện \texttt{out\_valid}, \texttt{bin\_idx}, \texttt{mag\_out}, \texttt{peak\_bin} và \texttt{fft\_done}}
+    \caption{Giản đồ xung đầu ra phổ và tín hiệu \texttt{fft\_done} cho 3 kịch bản kiểm thử.}
+    \label{fig:sim_wave_all}
+\end{figure}
+
+\clearpage
+\section{Cấu hình ràng buộc phần cứng (Constraints)}
+
+Tệp ràng buộc \texttt{arty\_a7\_35t\_fft32.xdc} định nghĩa chuẩn mức điện áp \texttt{LVCMOS33}, ràng buộc xung nhịp hệ thống $100\text{ MHz}$ ($T = 10{,}000\text{ ns}$) và ánh xạ các chân vào/ra phục vụ bước tổng hợp/triển khai phân tích định thời trên Vivado (Đoạn mã~\ref{lst:xdc} và Bảng~\ref{tab:pinmap}).
+
+\begin{lstlisting}[language=Tcl, basicstyle=\ttfamily\fontsize{7.8pt}{9.4pt}\selectfont, aboveskip=4pt, belowskip=4pt, caption={Ràng buộc xung nhịp và gán chân I/O trong \texttt{arty\_a7\_35t\_fft32.xdc}.}, label={lst:xdc}]
+## 1. Xung nhip he thong 100 MHz
+set_property -dict {PACKAGE_PIN E3 IOSTANDARD LVCMOS33} [get_ports clk_100mhz]
+create_clock -period 10.000 -name sys_clk_pin -waveform {0.000 5.000} -add [get_ports clk_100mhz]
+
+## 2. Nut nhan dieu khien (BTN0: Reset | BTN1: Start)
+set_property -dict {PACKAGE_PIN D9 IOSTANDARD LVCMOS33} [get_ports rst_btn]
+set_property -dict {PACKAGE_PIN C9 IOSTANDARD LVCMOS33} [get_ports start_btn]
+
+## 3. Cong tac gat chon kich ban tin hieu (SW0, SW1)
+set_property -dict {PACKAGE_PIN A8  IOSTANDARD LVCMOS33} [get_ports {sw[0]}]
+set_property -dict {PACKAGE_PIN C11 IOSTANDARD LVCMOS33} [get_ports {sw[1]}]
+
+## 4. Den LED don hien thi chi so Peak Bin (LD4..LD7)
+set_property -dict {PACKAGE_PIN H5  IOSTANDARD LVCMOS33} [get_ports {led[0]}]
+set_property -dict {PACKAGE_PIN J5  IOSTANDARD LVCMOS33} [get_ports {led[1]}]
+set_property -dict {PACKAGE_PIN T9  IOSTANDARD LVCMOS33} [get_ports {led[2]}]
+set_property -dict {PACKAGE_PIN T10 IOSTANDARD LVCMOS33} [get_ports {led[3]}]
+
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \setlength{\extrarowheight}{1pt}
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabularx}{\textwidth}{|L{2.5cm}|C{2.1cm}|C{2.1cm}|Y|}
+        \hline
+        \textbf{Tín hiệu cổng} & \textbf{Chân FPGA} & \textbf{Chuẩn I/O} & \textbf{Chức năng} \\
+        \hline
+        \texttt{clk\_100mhz} & \texttt{E3} & \texttt{LVCMOS33} & Nguồn xung nhịp hệ thống $100\text{ MHz}$ \\ \hline
+        \texttt{rst\_btn}    & \texttt{D9} & \texttt{LVCMOS33} & Nút nhấn \texttt{BTN0} đặt lại hệ thống (tích cực mức cao, đảo nội bộ thành \texttt{rst\_n} tích cực mức thấp) \\ \hline
+        \texttt{start\_btn}  & \texttt{C9} & \texttt{LVCMOS33} & Nút nhấn \texttt{BTN1} kích hoạt chạy FFT (tích cực mức cao, đồng bộ qua 3 tầng FF) \\ \hline
+        \texttt{sw[1:0]}     & \texttt{C11, A8} & \texttt{LVCMOS33} & Chọn kịch bản kiểm thử (\texttt{00}=TC1, \texttt{01}=TC2, \texttt{10}=TC3) \\ \hline
+        \texttt{led[3:0]}    & \texttt{T10, T9, J5, H5} & \texttt{LVCMOS33} & Hiển thị mã nhị phân của \texttt{peak\_bin[3:0]} \\ \hline
+    \end{tabularx}
+    \caption{Tóm tắt ánh xạ chân I/O của thiết kế \texttt{fft32\_fpga\_top} trên \texttt{XC7A35T}.}
+    \label{tab:pinmap}
+\end{table}

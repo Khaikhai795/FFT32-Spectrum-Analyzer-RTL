@@ -1,0 +1,15 @@
+% ==============================================================================
+% KẾT LUẬN
+% ==============================================================================
+\clearpage
+\phantomsection
+\chapter*{KẾT LUẬN}
+\addcontentsline{toc}{chapter}{Kết luận}
+
+Đề tài \textit{``FFT 32 điểm phân tích phổ tín hiệu''} đã hoàn thành đầy đủ các mục tiêu đề ra trong phạm vi mô hình hóa thuật toán, thiết kế kiến trúc phần cứng mức RTL bằng Verilog HDL trên phần mềm Vivado 2022.2, kiểm chứng mô phỏng tự động bằng Self-checking Testbench và phân tích kết quả tổng hợp --- định thời --- công suất hướng tới chip FPGA Xilinx Artix-7 (\texttt{xc7a35ticsg324-1L}).
+
+Về mặt giải pháp kỹ thuật, đồ án đã xây dựng thành công mô hình tham chiếu MATLAB (\texttt{fft32\_golden\_model\_v2.m}), chứng minh định lượng lợi ích của kỹ thuật làm tròn Q1.15 (cải thiện $+1{,}44\text{ dB}$ đến $+2{,}36\text{ dB}$ SQNR so với cắt cụt bit) và triển khai phân cấp 8 module Verilog RTL theo kiến trúc lặp tại chỗ. Thiết kế khai thác hiệu quả các đặc tính phần cứng của FPGA: sau tổng hợp (\texttt{synth\_1}), lõi FFT 32 điểm thuần chỉ sử dụng \textbf{441 LUT} ($2{,}12\%$), \textbf{48 LUTRAM} ($0{,}50\%$), \textbf{377 Flip-Flop} ($0{,}91\%$), \textbf{0 Block RAM} ($0{,}00\%$), \textbf{4 khối DSP48E1} ($4{,}44\%$), \textbf{9 IO} ($4{,}29\%$) và \textbf{1 BUFGCTRL} ($3{,}13\%$), hoàn tất phép biến đổi 32 điểm cùng tìm đỉnh trong đúng \textbf{468 chu kỳ} ($4{,}68\text{ }\mu\text{s}$ tại $100\text{ MHz}$).
+
+Kết quả kiểm chứng tự động trên Vivado XSIM xác nhận cả ba kịch bản kiểm thử (TC1: đa tần chuẩn; TC2: lệch bin kèm cửa sổ Hamming; TC3: tín hiệu trộn nhiễu trắng AWGN) đều đạt \textbf{PASS} sau $14\,375\text{ ns}$ với đủ 32/32 mẫu nạp Handshake, đủ 32/32 bin xuất phổ, sai số phức cực đại $\le 0{,}000068$, chỉ số SQNR đạt \textbf{65,90 dB} đến \textbf{69,91 dB} (vượt tiêu chí $\ge 65{,}0\text{ dB}$) và xác định chính xác $100\%$ đỉnh phổ \texttt{peak\_bin}. Về định thời và công suất, thiết kế thỏa mãn hoàn toàn ràng buộc xung nhịp $100\text{ MHz}$: sau tổng hợp đạt $\text{WNS} = +3{,}407\text{ ns}$ ($F_{\max,\text{synth}} \approx 151{,}68\text{ MHz}$), $\text{WHS} = +0{,}139\text{ ns}$; sau đi dây đạt $\text{WNS} = +1{,}809\text{ ns}$ ($F_{\max,\text{route}} \approx 122{,}09\text{ MHz}$), $\text{WHS} = +0{,}016\text{ ns}$, không phát sinh vi phạm định thời, và \textbf{công suất trên chip ước lượng} (\emph{vectorless}) đạt $0{,}088\text{ W}$ (riêng công suất động của lõi FFT là $0{,}015\text{ W}$).
+
+Mặc dù vẫn còn một số hạn chế như chưa bổ sung mạch bão hòa, kích thước biến đổi cố định $N = 32$ và chưa nạp chạy thực nghiệm với tín hiệu ngoài trên kit, kết quả của đề tài tạo nền tảng vững chắc để phát triển tiếp lên các chuẩn giao tiếp IP AXI, hệ thống nhúng SoC hoặc máy phân tích phổ thời gian thực ở những giai đoạn sau.

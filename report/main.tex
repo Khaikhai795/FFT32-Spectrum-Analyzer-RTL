@@ -1,0 +1,306 @@
+% !TEX program = xelatex
+% ==============================================================================
+% BÁO CÁO THỰC TẬP CƠ SỞ 2 - HỌC VIỆN KỸ THUẬT MẬT MÃ
+% Đề tài: FFT 32 điểm phân tích phổ tín hiệu
+% Bố cục: 3 Chương (Cơ sở lý thuyết - Thiết kế hệ thống - Kết quả mô phỏng và đánh giá triển khai)
+% Compiler: XeLaTeX (MiKTeX / VS Code LaTeX Workshop / Overleaf)
+% ==============================================================================
+\documentclass[12pt,a4paper]{report}
+
+% --- Cỡ chữ chuẩn 13pt ---
+\usepackage[fontsize=13pt]{fontsize}
+
+% --- Font Times New Roman (tự động dự phòng TeX Gyre Termes) ---
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{%
+    \setmainfont{Times New Roman}%
+}{%
+    \setmainfont{TeX Gyre Termes}%
+}
+
+% --- Lề trang: Trên 2.6cm, Dưới 2.3cm, Trái 3cm, Phải 2cm ---
+\usepackage[a4paper, top=2.6cm, bottom=2.3cm, left=3cm, right=2cm, headheight=30pt]{geometry}
+
+% --- Giãn dòng và thụt đầu dòng ---
+\usepackage{setspace}
+\setstretch{1.25}
+\usepackage{indentfirst}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+\hyphenpenalty=1000
+
+% --- Đánh số 4 cấp (1.2.2.1 giống báo cáo mẫu) ---
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
+
+% --- Toán học, bảng biểu, hình ảnh, màu sắc, TikZ ---
+\usepackage{amsmath, amssymb, mathtools}
+\numberwithin{equation}{chapter}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\setlength{\extrarowheight}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc, arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+
+% --- Thuật toán ---
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{Thuật toán}
+\renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
+
+% --- Bảng màu học thuật & nền mã nguồn ---
+\definecolor{kmanavy}{RGB}{15, 42, 102}
+\definecolor{kmared}{RGB}{178, 34, 34}
+\definecolor{kmaaccent}{RGB}{37, 99, 235}
+\definecolor{kmagreen}{RGB}{5, 130, 90}
+\definecolor{codebg}{RGB}{248, 245, 236}
+\definecolor{codeborder}{RGB}{215, 208, 192}
+\definecolor{codecomment}{RGB}{100, 116, 139}
+\definecolor{codekw}{RGB}{29, 78, 216}
+\definecolor{diagbg}{RGB}{248, 250, 252}
+
+% --- Trình bày mã nguồn (chú thích phía trên như báo cáo mẫu) ---
+\usepackage{listings}
+\lstdefinestyle{cleanstyle}{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeborder},
+    basicstyle=\ttfamily\fontsize{9pt}{11.5pt}\selectfont,
+    keywordstyle=\color{codekw}\bfseries,
+    commentstyle=\color{codecomment}\itshape,
+    stringstyle=\color{kmagreen},
+    numbers=left,
+    numberstyle=\tiny\color{codecomment},
+    numbersep=6pt,
+    breaklines=true,
+    breakatwhitespace=false,
+    tabsize=4,
+    showstringspaces=false,
+    captionpos=t,
+    xleftmargin=12pt,
+    xrightmargin=4pt,
+    aboveskip=8pt,
+    belowskip=8pt
+}
+\lstset{style=cleanstyle}
+\renewcommand{\lstlistingname}{Đoạn mã}
+
+% --- Chú thích Hình & Bảng ---
+\captionsetup{
+    font={small},
+    labelfont={bf},
+    labelsep=colon,
+    skip=6pt
+}
+\captionsetup[table]{position=below}
+\captionsetup[figure]{position=below}
+
+% --- Danh sách gọn gàng ---
+\setlist[itemize]{topsep=3pt, itemsep=2pt, parsep=0pt, leftmargin=1.4cm}
+\setlist[enumerate]{topsep=3pt, itemsep=2pt, parsep=0pt, leftmargin=1.4cm}
+
+% --- Định dạng tiêu đề Chương / Mục (theo báo cáo mẫu) ---
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]
+    {\normalfont\fontsize{16pt}{20pt}\selectfont\bfseries\centering}
+    {CHƯƠNG \thechapter:}
+    {0.45em}
+    {}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+
+\titleformat{\section}[hang]
+    {\normalfont\fontsize{13.5pt}{17pt}\selectfont\bfseries}
+    {\thesection}
+    {0.75em}
+    {}
+\titlespacing*{\section}{0pt}{12pt}{5pt}
+
+\titleformat{\subsection}[hang]
+    {\normalfont\fontsize{13pt}{16.5pt}\selectfont\bfseries}
+    {\thesubsection}
+    {0.75em}
+    {}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+
+\titleformat{\subsubsection}[hang]
+    {\normalfont\fontsize{13pt}{16.5pt}\selectfont\bfseries}
+    {\thesubsubsection}
+    {0.75em}
+    {}
+\titlespacing*{\subsubsection}{0pt}{7pt}{3pt}
+
+\titleformat{\paragraph}[hang]
+    {\normalfont\fontsize{13pt}{16.5pt}\selectfont\bfseries}
+    {\theparagraph}
+    {0.75em}
+    {}
+\titlespacing*{\paragraph}{0pt}{7pt}{3pt}
+
+% --- Nhãn tiếng Việt theo mẫu ---
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh sách hình vẽ}
+\renewcommand{\listtablename}{Danh sách bảng biểu}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+% --- Định dạng Mục lục & căn giữa tiêu đề ---
+\usepackage[titles]{tocloft}
+\renewcommand{\cfttoctitlefont}{\hfill\fontsize{16pt}{20pt}\selectfont\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\renewcommand{\cftloftitlefont}{\hfill\fontsize{16pt}{20pt}\selectfont\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill}
+\renewcommand{\cftlottitlefont}{\hfill\fontsize{16pt}{20pt}\selectfont\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill}
+
+\renewcommand{\cftchappresnum}{CHƯƠNG~}
+\renewcommand{\cftchapaftersnum}{:\ }
+\newlength{\chapw}
+\settowidth{\chapw}{\bfseries CHƯƠNG~10:\ }
+\setlength{\cftchapnumwidth}{\chapw}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{6pt}
+\renewcommand{\cftchapfont}{\bfseries\color{blue!65!black}}
+\renewcommand{\cftsecfont}{\color{blue!65!black}}
+\renewcommand{\cftsubsecfont}{\color{blue!65!black}}
+\renewcommand{\cftsubsubsecfont}{\color{blue!65!black}}
+\renewcommand{\cftparafont}{\color{blue!65!black}}
+
+\setlength{\cftsecindent}{1.2em}
+\setlength{\cftsecnumwidth}{2.4em}
+\setlength{\cftsubsecindent}{2.8em}
+\setlength{\cftsubsecnumwidth}{3.1em}
+\setlength{\cftsubsubsecindent}{4.6em}
+\setlength{\cftsubsubsecnumwidth}{3.5em}
+\setlength{\cftparaindent}{5.8em}
+\setlength{\cftparanumwidth}{4.3em}
+
+\renewcommand{\cftfigpresnum}{Hình~}
+\renewcommand{\cftfigaftersnum}{:}
+\addtolength{\cftfignumwidth}{1.0cm}
+\renewcommand{\cfttabpresnum}{Bảng~}
+\renewcommand{\cfttabaftersnum}{:}
+\addtolength{\cfttabnumwidth}{1.0cm}
+
+% --- Kiểu cột bảng ---
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% --- Trích dẫn và liên kết PDF ---
+\usepackage{cite}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=green!50!black,
+    urlcolor=magenta!75!black,
+    unicode
+]{hyperref}
+
+% --- Header & Footer đồng bộ trên cả trang thường và trang mở đầu chương ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Báo cáo Thực tập cơ sở 2}
+\fancyhead[R]{\small{\renewcommand{\arraystretch}{1.0}\setlength{\extrarowheight}{0pt}\begin{tabular}[b]{@{}r@{}}Học viện Kỹ thuật Mật mã\\Thực tập cơ sở 2\end{tabular}}}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[L]{\small \LaTeX{} by Phạm Quang Khải}
+\fancyfoot[R]{\small Trang \thepage}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{%
+    \fancyhf{}
+    \fancyhead[L]{\small Báo cáo Thực tập cơ sở 2}
+    \fancyhead[R]{\small{\renewcommand{\arraystretch}{1.0}\setlength{\extrarowheight}{0pt}\begin{tabular}[b]{@{}r@{}}Học viện Kỹ thuật Mật mã\\Thực tập cơ sở 2\end{tabular}}}
+    \renewcommand{\headrulewidth}{0.4pt}
+    \fancyfoot[L]{\small \LaTeX{} by Phạm Quang Khải}
+    \fancyfoot[R]{\small Trang \thepage}
+    \renewcommand{\footrulewidth}{0pt}
+}
+
+% --- Macro tự động chèn ảnh hoặc khung viền chờ bổ sung ---
+\newcommand{\maybeincludegraphics}[4]{%
+    \IfFileExists{images/#3}{%
+        \includegraphics[width=#1]{images/#3}%
+    }{%
+        \begin{tikzpicture}
+            \node[
+                draw=kmanavy!65,
+                dashed,
+                line width=0.9pt,
+                rounded corners=4pt,
+                fill=gray!5,
+                minimum width=\dimexpr#1-14pt\relax,
+                minimum height=#2,
+                text width=\dimexpr#1-26pt\relax,
+                align=center,
+                inner sep=6pt
+            ] {\small\color{gray!75!black}%
+                \textbf{[KHUNG CHỜ BỔ SUNG ẢNH]}\\[6pt]%
+                {\ttfamily images/\detokenize{#3}}\\[6pt]%
+                #4\\[4pt]%
+                {\footnotesize\itshape (Chép file ảnh đúng tên vào thư mục \texttt{images/} rồi biên dịch lại để tự động hiển thị)}%
+            };
+        \end{tikzpicture}%
+    }%
+}
+
+% ==============================================================================
+\begin{document}
+
+% --- Trang bìa (không đánh số, có khung viền hoa văn trích từ file mẫu) ---
+\input{chapters/cover}
+
+% --- Phần đầu báo cáo (số La Mã: i, ii, ...) ---
+\clearpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\input{chapters/reviewer_notes}
+\input{chapters/acknowledgments}
+
+\clearpage
+\tableofcontents
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh sách hình vẽ}
+\listoffigures
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh sách bảng biểu}
+\listoftables
+
+% --- Nội dung chính 3 Chương (đánh số Ả Rập từ 1) ---
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{chapters/ch1_theory}
+\input{chapters/ch2_design}
+\input{chapters/ch3_results}
+
+% --- Kết luận ---
+\input{chapters/conclusion}
+
+% --- Tài liệu tham khảo ---
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibliographystyle{IEEEtran}
+\bibliography{ref/ref}
+
+\end{document}

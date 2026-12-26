@@ -1,0 +1,213 @@
+% ==============================================================================
+% CHƯƠNG 3: KẾT QUẢ MÔ PHỎNG VÀ ĐÁNH GIÁ TRIỂN KHAI
+% ==============================================================================
+\chapter[KẾT QUẢ MÔ PHỎNG VÀ ĐÁNH GIÁ TRIỂN KHAI]{KẾT QUẢ MÔ PHỎNG VÀ\\ĐÁNH GIÁ TRIỂN KHAI}
+
+\section{Kết quả mô phỏng đối chiếu MATLAB và RTL}
+
+Để lượng giá tác dụng của kỹ thuật làm tròn (+16384 trước \texttt{>>> 15} và +1 trước khi chia 2 mỗi tầng) so với cắt cụt bit thông thường, mô hình \texttt{fft32\_golden\_model\_v2.m} chạy so sánh song song hai chế độ đối chiếu với phép FFT dấu phẩy động 64-bit. Lưu ý rằng chỉ số SQNR trong Bảng~\ref{tab:matlab_cmp} và Testbench được tính trên \textbf{phổ phức $X[k]$} theo công thức~\eqref{eq:sqnr}, trong khi các đồ thị dưới đây biểu diễn biên độ chuẩn hóa $|X[k]|/32$. Bảng~\ref{tab:matlab_cmp} tổng hợp kết quả đo được.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{|L{3.7cm}|C{1.9cm}|C{2.4cm}|C{1.3cm}|C{3.1cm}|}
+        \hline
+        \textbf{Kịch bản kiểm thử} & \textbf{SQNR cắt bit (dB)} & \textbf{SQNR V2 (dB)} & \textbf{Peak Bin} & \textbf{Sai số Alpha-Max cực đại} \\
+        \hline
+        TC1 (Đa tần chuẩn)       & 67,81 & \textbf{69,91} (+2,10) & 3 & 0,000013 (0,00\%) \\ \hline
+        TC2 (3,5 kHz + Hamming)  & 65,22 & \textbf{66,66} (+1,44) & 4 & 0,003254 (3,52\%) \\ \hline
+        TC3 (6 kHz + AWGN)       & 64,77 & \textbf{67,13} (+2,36) & 6 & 0,006689 (6,24\%) \\ \hline
+    \end{tabular}
+    \caption{So sánh SQNR phổ phức giữa cắt bit và làm tròn V2 trên MATLAB Golden Model (chuẩn \texttt{float64}).}
+    \label{tab:matlab_cmp}
+\end{table}
+
+Kết quả cho thấy ở kịch bản TC3 (nhiễu nền AWGN trải đều toàn dải), cắt cụt bit chỉ đạt $64{,}77\text{ dB}$ (chưa vượt ngưỡng $65{,}0\text{ dB}$). Khi làm tròn V2, SQNR tăng thêm $1{,}44\text{--}2{,}36\text{ dB}$ trên cả 3 kịch bản, giúp toàn bộ vượt xa tiêu chí nghiệm thu. So với Vivado XSIM ở Bảng~\ref{tab:sim_summary} ($69{,}91 / 65{,}90 / 66{,}49\text{ dB}$), sai khác nhỏ ở TC2, TC3 do tệp \texttt{golden\_ref\_q15.hex} đã lượng tử hóa sang Q1.15 trước khi đối chiếu. Sai số cực đại Alpha-Max + Beta-Min là $6{,}24\%$ ($\le 6{,}8\%$ lý thuyết) và giữ đúng $100\%$ vị trí \texttt{peak\_bin}.
+
+Riêng Hình~\ref{fig:matlab_tc1} ghi nhãn $\text{SQNR} = 67{,}80\text{ dB}$ vì được xuất từ nhánh cắt cụt bit (ứng với cột $67{,}81\text{ dB}$ của Bảng~\ref{tab:matlab_cmp}); khi bật làm tròn V2, dạng phổ và đỉnh $k = 3$ giữ nguyên còn SQNR phổ phức tăng lên $69{,}91\text{ dB}$.
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{0.78\textwidth}{5.0cm}{matlab_tc1.png}{Ảnh chụp cửa sổ đồ thị MATLAB cho kịch bản \textbf{TC1} (tín hiệu đa tần chuẩn: $\text{DC} + 3\text{ kHz} + 10\text{ kHz}$, đỉnh tại $k = 3$)}
+    \caption{Kết quả mô phỏng MATLAB cho kịch bản TC1 (minh họa nhánh cắt cụt bit, $\text{SQNR} = 67{,}80\text{ dB}$; làm tròn V2 đạt $69{,}91\text{ dB}$).}
+    \label{fig:matlab_tc1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{0.78\textwidth}{5.0cm}{matlab_tc2.png}{Ảnh chụp cửa sổ đồ thị MATLAB cho kịch bản \textbf{TC2} (tín hiệu lệch bin $3{,}5\text{ kHz}$ nhân cửa sổ Hamming, đỉnh tại $k = 4$)}
+    \caption{Kết quả mô phỏng MATLAB cho kịch bản TC2 (tín hiệu lệch bin 3,5 kHz nhân cửa sổ Hamming).}
+    \label{fig:matlab_tc2}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{0.78\textwidth}{5.0cm}{matlab_tc3.png}{Ảnh chụp cửa sổ đồ thị MATLAB cho kịch bản \textbf{TC3} (tín hiệu $6\text{ kHz}$ trộn nhiễu trắng AWGN, đỉnh tại $k = 6$)}
+    \caption{Kết quả mô phỏng MATLAB cho kịch bản TC3 (tín hiệu 6 kHz trộn nhiễu trắng AWGN).}
+    \label{fig:matlab_tc3}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{5.0cm}{matlab_hamming_comparison.png}{Ảnh chụp đồ thị so sánh phổ tín hiệu lệch bin $3{,}5\text{ kHz}$ khi không dùng cửa sổ và khi nhân cửa sổ Hamming trên MATLAB}
+    \caption{So sánh tác dụng giảm rò rỉ phổ của cửa sổ Hamming tại tần số $3{,}5\text{ kHz}$.}
+    \label{fig:matlab_hamming}
+\end{figure}
+
+\section{Đánh giá tài nguyên logic (lõi FFT thuần sau tổng hợp)}
+
+Để phản ánh chính xác chi phí phần cứng của thiết kế RTL thuần (không bao gồm tài nguyên của khối giám sát/gỡ lỗi), phần này trình bày kết quả tổng hợp \textbf{Post-Synthesis (\texttt{synth\_1})} của mô-đun đỉnh \texttt{fft32\_fpga\_top} trên Vivado 2022.2 \cite{xilinx_ug901} hướng tới chip Artix-7 \texttt{xc7a35ticsg324-1L}. Mức tiêu thụ tài nguyên (tab \texttt{utilization\_1} và tệp \texttt{fft32\_fpga\_top\_utilization\_synth.rpt}) được tổng hợp trong Bảng~\ref{tab:synth_util} và biểu đồ Hình~\ref{fig:util_chart}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{|L{5.8cm}|R{2.0cm}|R{2.2cm}|R{2.0cm}|}
+        \hline
+        \textbf{Loại tài nguyên trên \texttt{XC7A35T}} & \textbf{Đã dùng} & \textbf{Khả dụng} & \textbf{Tỷ lệ (\%)} \\
+        \hline
+        Slice LUTs (tổng)                    & 441 & 20\,800 & \textbf{2,12\%} \\ \hline
+        \quad --- LUT as Logic               & 393 & 20\,800 & 1,89\% \\ \hline
+        \quad --- LUT as Memory (LUTRAM)     & 48  & 9\,600  & \textbf{0,50\%} \\ \hline
+        Slice Registers (Flip-Flops)         & 377 & 41\,600 & \textbf{0,91\%} \\ \hline
+        Latch                                & 0   & 41\,600 & 0,00\% \\ \hline
+        Block RAM Tile (BRAM)                & \textbf{0} & 50 & \textbf{0,00\%} \\ \hline
+        DSP48E1 Slice                        & \textbf{4} & 90 & \textbf{4,44\%} \\ \hline
+        Bonded IOB (IO)                      & 9   & 210     & 4,29\% \\ \hline
+        BUFGCTRL (Clock Buffer)              & 1   & 32      & 3,13\% \\ \hline
+    \end{tabular}
+    \caption{Báo cáo sử dụng tài nguyên sau tổng hợp (\texttt{synth\_1}) của lõi FFT 32 điểm thuần trên Artix-7 XC7A35T.}
+    \label{tab:synth_util}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.92\textwidth}{!}{%
+    \begin{tikzpicture}[>=Stealth, font=\small]
+        % Scale: 0%..5% -> 1% = 1.8 cm
+        \draw[->, thick, gray!70!black] (0,0) -- (9.8,0);
+        \node[below=0.48cm, font=\footnotesize] at (4.5,0) {Tỷ lệ tài nguyên sử dụng trên chip Artix-7 \texttt{XC7A35T} (\%)};
+        \foreach \x/\lbl in {0/0\%, 1.8/1\%, 3.6/2\%, 5.4/3\%, 7.2/4\%, 9.0/5\%} {
+            \draw[gray!40, dashed] (\x,0) -- (\x,6.25);
+            \node[below, font=\footnotesize] at (\x,0) {\lbl};
+        }
+        % DSP48E1: 4.44% -> 7.992
+        \fill[kmared!80, rounded corners=2pt] (0,5.45) rectangle (7.992,5.95);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,5.70) {DSP48E1 (4/90)};
+        \node[right, font=\footnotesize\bfseries, color=kmared!85!black] at (8.12,5.70) {4,44\%};
+        % IO: 4.29% -> 7.722
+        \fill[teal!80!black, rounded corners=2pt] (0,4.60) rectangle (7.722,5.10);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,4.85) {IO (9/210)};
+        \node[right, font=\footnotesize\bfseries, color=teal!80!black] at (7.85,4.85) {4,29\%};
+        % BUFGCTRL: 3.13% -> 5.634
+        \fill[cyan!70!black, rounded corners=2pt] (0,3.75) rectangle (5.634,4.25);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,4.00) {BUFGCTRL (1/32)};
+        \node[right, font=\footnotesize\bfseries, color=cyan!70!black] at (5.76,4.00) {3,13\%};
+        % LUT: 2.12% -> 3.816
+        \fill[kmaaccent!85, rounded corners=2pt] (0,2.90) rectangle (3.816,3.40);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,3.15) {LUT (441/20\,800)};
+        \node[right, font=\footnotesize\bfseries, color=kmaaccent] at (3.94,3.15) {2,12\%};
+        % FF: 0.91% -> 1.638
+        \fill[kmagreen!85, rounded corners=2pt] (0,2.05) rectangle (1.638,2.55);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,2.30) {FF (377/41\,600)};
+        \node[right, font=\footnotesize\bfseries, color=kmagreen!85!black] at (1.76,2.30) {0,91\%};
+        % LUTRAM: 0.50% -> 0.90
+        \fill[orange!85!black, rounded corners=2pt] (0,1.20) rectangle (0.90,1.70);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,1.45) {LUTRAM (48/9\,600)};
+        \node[right, font=\footnotesize\bfseries, color=orange!75!black] at (1.03,1.45) {0,50\%};
+        % BRAM: 0.00% -> 0.06 (thin marker)
+        \fill[purple!75!black, rounded corners=1pt] (0,0.35) rectangle (0.06,0.85);
+        \node[left, font=\footnotesize\bfseries] at (-0.15,0.60) {BRAM (0/50)};
+        \node[right, font=\footnotesize\bfseries, color=purple!75!black] at (0.19,0.60) {0,00\%};
+    \end{tikzpicture}%
+    }
+    \caption{Biểu đồ tỷ lệ tài nguyên FPGA sử dụng bởi lõi FFT 32 điểm thuần sau tổng hợp (\texttt{synth\_1}).}
+    \label{fig:util_chart}
+\end{figure}
+
+Kết quả sau tổng hợp cho thấy toàn bộ thiết kế \texttt{fft32\_fpga\_top} chỉ tiêu thụ $2{,}12\%$ LUT ($441/20\,800$), $0{,}50\%$ LUTRAM ($48/9\,600$), $0{,}91\%$ Flip-Flop ($377/41\,600$), \textbf{0\% BRAM} ($0/50$), \textbf{4 DSP48E1} ($4{,}44\%$), $4{,}29\%$ IO ($9/210$) và $3{,}13\%$ BUFGCTRL ($1/32$), hoàn toàn không phát sinh Latch. Riêng bộ nhớ dữ liệu FFT 32 từ được ánh xạ trọn vẹn vào Distributed LUTRAM ($48$ LUTRAM), tiết kiệm $100\%$ tài nguyên Block RAM trên chip Artix-7.
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{0.98\textwidth}{4.8cm}{vivado_util_summary_1.png}{Ảnh chụp tab \textit{Report Utilization -- Summary} sau tổng hợp (\texttt{synth\_1}) của lõi FFT thuần (441 LUT, 48 LUTRAM, 377 FF, 0 BRAM, 4 DSP48E1, 9 IO)}
+    \caption{Bảng tổng hợp tài nguyên sử dụng sau tổng hợp (\texttt{synth\_1}) của lõi FFT thuần trên giao diện Vivado.}
+    \label{fig:util_summary_img}
+\end{figure}
+
+Xét theo phân cấp module ở Hình~\ref{fig:util_hierarchy_img} (\texttt{vivado\_util\_hierarchy\_1.png}), tổng tài nguyên của \texttt{fft32\_fpga\_top} ($441$ LUT, $377$ FF, $4$ DSP48E1, $9$ IOB, $1$ BUFGCTRL) được phân bổ như sau:
+\begin{itemize}
+    \item \textbf{\texttt{u\_fft32\_spectrum\_core}:} $359$ Slice LUTs (bao gồm $48$ Distributed LUTRAM, $0$ BRAM), $338$ Flip-Flops và đúng $4$ DSP48E1.
+    \item \textbf{\texttt{u\_signal\_rom\_gen}:} $46$ Slice LUTs, $9$ Flip-Flops và $0$ DSP48E1.
+    \item \textbf{Logic giao tiếp và đồng bộ tầng đỉnh (\texttt{fft32\_fpga\_top}):} $36$ Slice LUTs và $30$ Flip-Flops (mạch đồng bộ nút nhấn, bộ đếm 26-bit tự kích $0{,}5\text{ s}$ và ngõ ra LED), khớp chính xác tổng số $359 + 46 + 36 = 441$ LUT và $338 + 9 + 30 = 377$ FF.
+\end{itemize}
+Các thực thể \texttt{dbg\_hub} và \texttt{u\_ila\_0} đều hiển thị \textbf{0} trên mọi cột tài nguyên ở Hình~\ref{fig:util_hierarchy_img}, xác nhận số liệu thống kê chỉ thuộc về lõi FFT RTL thuần và hoàn toàn không sử dụng Block RAM (BRAM $= 0$).
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{4.8cm}{vivado_util_hierarchy_1.png}{Ảnh chụp tab \textit{Report Utilization -- Hierarchy} sau tổng hợp (\texttt{synth\_1}) của lõi FFT thuần (core: 359 LUT/338 FF/4 DSP; signal\_rom\_gen: 46 LUT/9 FF; dbg\_hub/u\_ila\_0: 0)}
+    \caption{Phân bố tài nguyên theo phân cấp module của lõi FFT thuần trên Vivado 2022.2.}
+    \label{fig:util_hierarchy_img}
+\end{figure}
+
+\section{Đánh giá định thời và công suất}
+
+Dựa trên báo cáo định thời sau tổng hợp (\texttt{synth\_1}, tab \texttt{timing\_1} ở Hình~\ref{fig:timing_summary_img}) cùng số liệu đối chiếu sau đi dây (\texttt{impl\_1}, tệp \texttt{timing\_summary\_routed.rpt} và \texttt{power\_routed.rpt}) ở xung nhịp ràng buộc $100\text{ MHz}$ ($T = 10\text{ ns}$) \cite{xilinx_ug901, xilinx_ug904, xilinx_ug907}, các chỉ số ước lượng chính được trình bày trong Bảng~\ref{tab:timing_power}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|L{5.5cm}|Y|}
+        \hline
+        \textbf{Thông số định thời \& công suất} & \textbf{Giá trị ước lượng từ Vivado 2022.2} \\
+        \hline
+        Chu kỳ xung nhịp ràng buộc (\texttt{sys\_clk\_pin}) & $10{,}000\text{ ns}$ ($100\text{ MHz}$) \\ \hline
+        Post-Synthesis Setup (\texttt{synth\_1}: WNS / TNS) & $\mathbf{+3{,}407\text{ ns}}$ (TNS $= 0{,}000\text{ ns}$, 0/1\,352 điểm cuối vi phạm) \\ \hline
+        Post-Synthesis Hold (\texttt{synth\_1}: WHS / THS) & $+0{,}139\text{ ns}$ (THS $= 0{,}000\text{ ns}$, 0/1\,352 điểm cuối vi phạm) \\ \hline
+        Post-Synthesis Pulse Width (\texttt{synth\_1}: WPWS) & $+3{,}750\text{ ns}$ (TPWS $= 0{,}000\text{ ns}$, 0/478 điểm cuối vi phạm) \\ \hline
+        $F_{\max}$ ước lượng sau tổng hợp (trước đi dây) & $\frac{1}{10{,}000 - 3{,}407} \approx \mathbf{151{,}68\text{ MHz}}$ \\ \hline
+        Post-Route Timing (\texttt{impl\_1}, sau đi dây) & $\text{WNS} = +1{,}809\text{ ns}$, $\text{WHS} = +0{,}016\text{ ns}$, $\text{WPWS} = +3{,}750\text{ ns}$ (0 vi phạm) \\ \hline
+        $F_{\max}$ ước lượng sau đi dây \& đường tới hạn & $\approx \mathbf{122{,}09\text{ MHz}}$ (\texttt{u\_mag\_peak\_detect/s1\_im\_reg[0]} $\to$ \texttt{s2\_min\_reg[13]}, trễ $7{,}839\text{ ns}$, 7 mức logic) \\ \hline
+        Công suất trên chip ước lượng (Post-Route, \emph{vectorless}) & $0{,}088\text{ W}$ (Dynamic: $0{,}027\text{ W}$, Static: $0{,}062\text{ W}$*; riêng công suất động lõi \texttt{u\_fft32\_spectrum\_core}: $0{,}015\text{ W}$) \\ \hline
+    \end{tabularx}
+    \caption{Kết quả phân tích định thời (\texttt{sys\_clk\_pin}) và ước lượng công suất trên chip Artix-7 \texttt{XC7A35T}.}
+    \label{tab:timing_power}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Phân tích định thời tĩnh (Post-Synthesis vs Post-Route):} Sau tổng hợp (Hình~\ref{fig:timing_summary_img}), thiết kế đạt WNS $= +3{,}407\text{ ns}$ ($F_{\max,\text{synth}} \approx \mathbf{151{,}68\text{ MHz}}$), WHS $= +0{,}139\text{ ns}$, WPWS $= +3{,}750\text{ ns}$ (0/1\,352 điểm cuối vi phạm). Sau đi dây (\texttt{impl\_1}) với trễ định tuyến $5{,}180\text{ ns}$, WNS còn $+1{,}809\text{ ns}$ ($F_{\max,\text{route}} \approx \mathbf{122{,}09\text{ MHz}}$), WHS $= +0{,}016\text{ ns}$, vẫn đạt chuẩn $100\text{ MHz}$. Cả hai mức $F_{\max}$ đều là \textbf{ước lượng từ STA}, chưa đo thực tế trên bo mạch.
+    \item \textbf{Công suất tiêu thụ ước lượng:} Tổng công suất trên chip \textbf{ước lượng} sau đi dây là $0{,}088\text{ W}$ (riêng công suất động của lõi \texttt{u\_fft32\_spectrum\_core} là $0{,}015\text{ W}$). Báo cáo này dùng mô hình \emph{vectorless} (chưa nạp tệp hoạt động chuyển mạch SAIF/VCD từ mô phỏng, mức tin cậy \texttt{Confidence Level: Low} trong \texttt{power\_routed.rpt}). *Chênh lệch $0{,}001\text{ W}$ giữa tổng hiển thị ($0{,}088\text{ W}$) và phép cộng $0{,}027 + 0{,}062 = 0{,}089\text{ W}$ phát sinh thuần túy do làm tròn đến 3 chữ số thập phân các thành phần nội bộ trong báo cáo Vivado.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \maybeincludegraphics{1.0\textwidth}{4.8cm}{vivado_timing_summary_1.png}{Ảnh chụp cửa sổ \textit{Design Timing Summary} sau tổng hợp (\texttt{synth\_1}) trên Vivado 2022.2 (WNS $= +3{,}407\text{ ns}$, WHS $= +0{,}139\text{ ns}$, WPWS $= +3{,}750\text{ ns}$, 0/1\,352 điểm cuối vi phạm)}
+    \caption{Báo cáo tổng hợp định thời sau tổng hợp (\texttt{synth\_1}) của lõi FFT thuần trên Vivado}
+    \label{fig:timing_summary_img}
+\end{figure}
+
+\section{Đánh giá ưu điểm và nhược điểm của hệ thống}
+
+\subsection{Ưu điểm}
+
+\begin{itemize}
+    \item \textbf{Tối ưu tài nguyên phần cứng vượt trội:} Sau tổng hợp (\texttt{synth\_1}), lõi FFT 32 điểm thuần (\texttt{fft32\_fpga\_top}) chỉ chiếm \textbf{441 LUT} ($2{,}12\%$), \textbf{48 LUTRAM} ($0{,}50\%$), \textbf{377 FF} ($0{,}91\%$), \textbf{0 BRAM} ($0{,}00\%$), đúng \textbf{4 DSP48E1} ($4{,}44\%$), \textbf{9 IO} ($4{,}29\%$) và \textbf{1 BUFGCTRL} ($3{,}13\%$). Riêng \texttt{u\_fft32\_spectrum\_core} chỉ dùng $359$ LUT, $338$ FF và $4$ DSP48E1.
+    \item \textbf{Độ chính xác số học cao:} Kỹ thuật làm tròn Q1.15 giúp cả 3 kịch bản kiểm thử đều vượt ngưỡng $\text{SQNR} \ge 65{,}0\text{ dB}$ ($69{,}91 / 65{,}90 / 66{,}49\text{ dB}$ trên Testbench), phát hiện chính xác $100\%$ đỉnh phổ \texttt{peak\_bin}.
+    \item \textbf{Độ trễ thấp và biên dự trữ định thời rộng:} Hoàn tất FFT 32 điểm và tìm đỉnh trong đúng \textbf{468 chu kỳ} ($4{,}68\text{ }\mu\text{s}$ @ $100\text{ MHz}$), đạt biên định thời rộng ($\text{WNS} = +3{,}407\text{ ns}$ / $F_{\max,\text{synth}} \approx 151{,}68\text{ MHz}$ sau tổng hợp và $\text{WNS} = +1{,}809\text{ ns}$ / $F_{\max,\text{route}} \approx 122{,}09\text{ MHz}$ sau đi dây) cùng công suất trên chip ước lượng thấp ($0{,}088\text{ W}$ toàn chip; $0{,}015\text{ W}$ động riêng lõi FFT).
+    \item \textbf{Quy trình kiểm chứng tự động chặt chẽ:} Kết hợp MATLAB Golden Model và Self-checking Testbench có Watchdog Timeout giúp xác minh tin cậy từng bin phổ phức.
+\end{itemize}
+
+\subsection{Nhược điểm và hạn chế}
+
+\begin{itemize}
+    \item \textbf{Chưa có mạch bão hòa (Saturation):} Khi biên độ tín hiệu phức tiệm cận giá trị cực đại ($|x[n]| \approx 1$), các phép cộng/trừ trong \texttt{butterfly\_pe.v} có thể xảy ra hiện tượng tràn quay vòng; ngoài ra phép làm tròn bù $+1$ tạo độ lệch dương nhẹ ($+1\text{ LSB}$) ở các bin giá trị 0 của TC1.
+    \item \textbf{Giới hạn ở mức mô phỏng RTL và ước lượng tĩnh:} Dữ liệu đầu vào hiện được lưu cứng trong ROM nội tĩnh (\texttt{signal\_rom\_gen.v}), chưa kết nối với nguồn tín hiệu tương tự/ADC thực tế, chưa triển khai chạy thử nghiệm trên bo mạch FPGA; đồng thời phân tích công suất hiện là ước lượng \emph{vectorless} (chưa có tệp hoạt động chuyển mạch SAIF/VCD từ mô phỏng).
+    \item \textbf{Kích thước biến đổi cố định:} Thiết kế mới cố định ở $N = 32$ điểm; đường tới hạn nằm ở tầng tách \texttt{abs}/\texttt{min} của \texttt{mag\_peak\_detect.v} (7 mức logic), cần tách thêm thanh ghi nếu muốn tăng tần số vượt xa $122\text{ MHz}$ sau đi dây.
+\end{itemize}
+
+\section{Hướng phát triển và mở rộng đề tài}
+
+\begin{enumerate}
+    \item \textbf{Hoàn thiện số học và tối ưu đường tới hạn:} Bổ sung mạch bão hòa (\emph{saturation}) và làm tròn không thiên vị (\emph{convergent rounding}) trong \texttt{butterfly\_pe.v}, đồng thời chèn thêm tầng thanh ghi ở khối tìm đỉnh để nâng $F_{\max}$.
+    \item \textbf{Đóng gói chuẩn IP AXI và tích hợp hệ thống nhúng SoC:} Bọc lõi \texttt{fft32\_spectrum\_core} thành ngoại vi IP chuẩn \textbf{AXI4-Lite} hoặc \textbf{AXI4-Stream + DMA} để kết nối với vi xử lý mềm (MicroBlaze) hoặc Zynq SoC và nạp chạy thực nghiệm trên kit Digilent Arty A7-35T.
+    \item \textbf{Kết nối tín hiệu thực và trực quan hóa phổ:} Ghép nối bộ chuyển đổi tương tự sang số (ADC) và truyền phổ qua UART lên máy tính hoặc hiển thị cột phổ trực tiếp qua cổng VGA/HDMI.
+    \item \textbf{Tham số hóa độ dài biến đổi $N$:} Mở rộng kiến trúc cho phép cấu hình $N = 64, 128, 256, 1024$ điểm nhằm cải thiện độ phân giải tần số $\Delta f$ cho các ứng dụng viễn thông và đo lường thực tế.
+\end{enumerate}
