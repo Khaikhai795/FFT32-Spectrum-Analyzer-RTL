@@ -46,13 +46,7 @@ FFT32-Spectrum-Analyzer-RTL/
 ├── constraints/
 │   └── arty_a7_35t_fft32.xdc        # Ràng buộc 100 MHz và chân I/O (đã bỏ phần ILA)
 ├── report/
-│   ├── main.pdf                     # Báo cáo hoàn chỉnh (40 trang, biên dịch XeLaTeX)
-│   ├── main.tex                     # Tệp nguồn chính của báo cáo LaTeX
-│   ├── .latexmkrc                   # Cấu hình biên dịch tự động
-│   ├── .vscode/settings.json        # Cấu hình VS Code LaTeX Workshop
-│   ├── chapters/                    # Trang bìa, nhận xét, lời cảm ơn, 3 chương & kết luận
-│   ├── images/                      # 13 hình ảnh sử dụng trong báo cáo
-│   └── ref/ref.bib                  # Tài liệu tham khảo (12 mục IEEEtran)
+│   └── DT070223-Phạm Quang Khải.pdf # Báo cáo hoàn chỉnh (40 trang)
 ├── .gitignore
 └── README.md
 ```
@@ -110,9 +104,5 @@ fft32_golden_model_v2
 4. Thêm `constraints/arty_a7_35t_fft32.xdc` vào **Constraints** (nếu chạy Synthesis/Implementation).
 5. Chạy **Run Simulation → Run Behavioral Simulation** để quan sát log `[ALL 3 TEST CASES PASSED!]` trên Tcl Console.
 
-### Xem hoặc biên dịch báo cáo LaTeX
-- Xem trực tiếp bản PDF đã biên dịch: [report/main.pdf](report/main.pdf) (40 trang).
-- Biên dịch lại từ mã nguồn trong thư mục `report/` bằng **XeLaTeX**:
-  ```bash
-  xelatex main.tex && bibtex main && xelatex main.tex && xelatex main.tex
-  ```
+### Xem báo cáo
+- Xem hoặc tải trực tiếp bản PDF hoàn chỉnh (40 trang): [report/DT070223-Phạm Quang Khải.pdf](report/DT070223-Ph%E1%BA%A1m%20Quang%20Kh%E1%BA%A3i.pdf)
