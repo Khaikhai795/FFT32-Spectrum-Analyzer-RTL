@@ -1,0 +1,27 @@
+# Vivado generated files & directories
+*.jou
+*.log
+*.str
+*.wdb
+*.dcp
+*.bit
+*.bin
+*.mcs
+*.ltx
+*.pb
+*.rpt
+.Xil/
+*.runs/
+*.cache/
+*.sim/
+*.hw/
+*.ip_user_files/
+
+# MATLAB temporary files
+*.asv
+*.m~
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
