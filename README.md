@@ -71,7 +71,7 @@ Hoàn tất cả 3 kịch bản tại **`14 375 ns`**, **0 lỗi**:
 | TC2 (3,5 kHz + Hamming) | 32/32 | 32/32 | 0,000068 | **65,90** | 4 (kỳ vọng 4) | **PASS** |
 | TC3 (6 kHz + AWGN) | 32/32 | 32/32 | 0,000043 | **66,49** | 6 (kỳ vọng 6) | **PASS** |
 
-### 3.3. Tổng hợp & phân tích định thời (`xc7a35ticsg324-1L`, 100 MHz)
+### 3.3. Tổng hợp & phân tích định thời (`xc7a35ticsg324-1L`, 100 MHz, chưa thêm lõi ILA)
 
 | Thông số | Kết quả |
 |---|---:|
