@@ -45,6 +45,9 @@ FFT32-Spectrum-Analyzer-RTL/
 │   └── tb_fft32_spectrum.v          # Self-checking Testbench (Watchdog 50 000 ns)
 ├── constraints/
 │   └── arty_a7_35t_fft32.xdc        # Ràng buộc 100 MHz và chân I/O (đã bỏ phần ILA)
+├── media/
+│   ├── images/                      # 10 ảnh sản phẩm (MATLAB, Vivado XSIM, Synthesis/Timing)
+│   └── videos/                      # Thư mục lưu video minh họa sản phẩm (bổ sung sau)
 ├── report/
 │   └── DT070223-Phạm Quang Khải.pdf # Báo cáo hoàn chỉnh (40 trang)
 ├── .gitignore
@@ -106,3 +109,58 @@ fft32_golden_model_v2
 
 ### Xem báo cáo
 - Xem hoặc tải trực tiếp bản PDF hoàn chỉnh (40 trang): [report/DT070223-Phạm Quang Khải.pdf](report/DT070223-Ph%E1%BA%A1m%20Quang%20Kh%E1%BA%A3i.pdf)
+
+---
+
+## 5. Ảnh & Video sản phẩm của đề tài
+
+### 5.1. Kết quả mô phỏng MATLAB Golden Model
+
+- **Kịch bản TC1 (`DC + 3 kHz + 10 kHz`, đỉnh `k = 3`):**  
+  *(Lưu ý: ảnh dưới minh họa nhánh cắt cụt bit `SQNR = 67,80 dB`; nhánh làm tròn V2 giữ nguyên dạng phổ và đỉnh `k = 3`, nâng SQNR phổ phức lên `69,91 dB`.)*
+
+  ![Kết quả MATLAB TC1](media/images/matlab_tc1.png)
+
+- **Kịch bản TC2 (`3,5 kHz` + cửa sổ Hamming, đỉnh `k = 4`):**
+
+  ![Kết quả MATLAB TC2](media/images/matlab_tc2.png)
+
+- **Kịch bản TC3 (`6 kHz` + nhiễu trắng AWGN, đỉnh `k = 6`):**
+
+  ![Kết quả MATLAB TC3](media/images/matlab_tc3.png)
+
+- **So sánh tác dụng giảm rò rỉ phổ khi có và không có cửa sổ Hamming (`3,5 kHz`):**
+
+  ![So sánh cửa sổ Hamming](media/images/matlab_hamming_comparison.png)
+
+### 5.2. Kết quả mô phỏng RTL trên Vivado XSIM
+
+- **Giản đồ xung bắt tay Handshake (`core_start`, `in_valid`, `load_ready`) nạp đủ 32 mẫu theo địa chỉ đảo bit:**
+
+  ![Waveform bắt tay Handshake](media/images/sim_wave_handshake.png)
+
+- **Giản đồ xung toàn trình 3 kịch bản TC1, TC2, TC3 (`peak_bin = 3, 4, 6`):**
+
+  ![Waveform toàn trình TC1 TC2 TC3](media/images/sim_wave_tc1_tc2_tc3.png)
+
+- **Kết quả kiểm chứng tự động trên Tcl Console (`ALL 3 TEST CASES PASSED!`):**
+
+  ![Kết quả Tcl Console](media/images/sim_console_log.png)
+
+### 5.3. Kết quả tổng hợp & phân tích định thời lõi FFT thuần (`synth_1`)
+
+- **Bảng tổng hợp tài nguyên (`441 LUT`, `48 LUTRAM`, `377 FF`, `0 BRAM`, `4 DSP48E1`, `9 IO`):**
+
+  ![Tổng hợp tài nguyên synth_1](media/images/vivado_util_summary.png)
+
+- **Phân bố tài nguyên theo phân cấp (`u_fft32_spectrum_core`: `359 LUT / 338 FF / 4 DSP`, `u_signal_rom_gen`: `46 LUT / 9 FF`, `dbg_hub` & `u_ila_0`: `0`):**
+
+  ![Phân cấp tài nguyên synth_1](media/images/vivado_util_hierarchy.png)
+
+- **Báo cáo định thời sau tổng hợp (`WNS = +3,407 ns`, `WHS = +0,139 ns`, `WPWS = +3,750 ns`, `0/1 352` điểm cuối vi phạm):**
+
+  ![Báo cáo định thời synth_1](media/images/vivado_timing_summary.png)
+
+### 5.4. Video minh họa sản phẩm
+
+*(Đang cập nhật — lưu file video tại [media/videos/](media/videos/) hoặc gắn liên kết YouTube/Google Drive trực tiếp tại mục này.)*
