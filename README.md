@@ -161,6 +161,4 @@ fft32_golden_model_v2
 
   ![Báo cáo định thời synth_1](media/images/vivado_timing_summary.png)
 
-### 5.4. Video minh họa sản phẩm
 
-*(Đang cập nhật — lưu file video tại [media/videos/](media/videos/) hoặc gắn liên kết YouTube/Google Drive trực tiếp tại mục này.)*
