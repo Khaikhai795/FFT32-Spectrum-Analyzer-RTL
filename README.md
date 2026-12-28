@@ -165,18 +165,8 @@ fft32_golden_model_v2
 ### 5.4. Video minh họa sản phẩm
 
 - **Xem trực tiếp trên YouTube:** https://youtu.be/sX0o6JZVPV8
-- **Xem / tải trên GitHub:** [FFT32_Demo_SanPham_Final.mp4 (`1080p`, `30 fps`, `03:51`, `18,05 MB`)](media/videos/FFT32_Demo_SanPham_Final.mp4)
 - **Liên kết tải trực tiếp (raw):** https://github.com/Khaikhai795/FFT32-Spectrum-Analyzer-RTL/raw/main/media/videos/FFT32_Demo_SanPham_Final.mp4
 
 [![Xem video demo sản phẩm FFT 32 điểm trên YouTube](https://img.youtube.com/vi/sX0o6JZVPV8/hqdefault.jpg)](https://youtu.be/sX0o6JZVPV8)
-
-| Khoảng thời gian | Nội dung chính |
-| :---: | :--- |
-| **`00:00 – 00:04`** | Intro đề tài & thông tin Học viện Kỹ thuật Mật mã |
-| **`00:04 – 00:23`** | Tổng quan kho mã nguồn GitHub |
-| **`00:23 – 01:27`** | MATLAB Golden Model V2 (TC1, TC2 + Hamming, TC3 + AWGN & xuất `.hex`) |
-| **`01:27 – 03:20`** | Vivado 2022.2 (8 module RTL, Tcl Console `ALL 3 TEST CASES PASSED!`, Waveform Handshake & `MAG_OUT`) |
-| **`03:20 – 03:47`** | Demo thực tế trên Kit Digilent Arty A7-35T (`SW[1:0]` → 4 LED `LD7..LD4` hiển thị `peak_bin`: `3 → 4 → 6 → 3`) |
-| **`03:47 – 03:51`** | Outro tổng kết kết quả |
 
 
